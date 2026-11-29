@@ -1,6 +1,6 @@
 import React from 'react';
+import { WifiOff, Database } from 'lucide-react';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
-import { WifiOff } from 'lucide-react';
 
 export const OfflineIndicator: React.FC = () => {
   const isOnline = useOnlineStatus();
@@ -8,9 +8,19 @@ export const OfflineIndicator: React.FC = () => {
   if (isOnline) return null;
 
   return (
-    <div className="fixed bottom-4 left-4 z-50 flex items-center gap-2 rounded-lg bg-amber-900/90 border border-amber-600/50 backdrop-blur px-3 py-2 text-xs font-medium text-amber-200 shadow-xl">
-      <WifiOff className="w-4 h-4 text-amber-400 animate-pulse" />
-      <span>Mode hors-ligne actif — Consultation des données locales en cache</span>
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed bottom-4 right-4 z-40 flex items-center gap-3 px-4 py-2.5 rounded-xl bg-[#F7F1E6] dark:bg-[#2C2418] border border-[#E5D7BE] dark:border-[#473A26] text-[#8F6420] dark:text-[#DFB468] text-xs shadow-lg animate-fade-in"
+    >
+      <WifiOff className="w-4 h-4 shrink-0" aria-hidden="true" />
+      <div className="flex flex-col">
+        <span className="font-medium">Mode hors-ligne actif</span>
+        <span className="text-[11px] opacity-85 flex items-center gap-1">
+          <Database className="w-3 h-3" aria-hidden="true" />
+          Lecture des séries en cache local
+        </span>
+      </div>
     </div>
   );
 };

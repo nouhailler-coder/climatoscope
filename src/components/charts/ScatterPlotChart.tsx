@@ -9,10 +9,11 @@ import {
   Tooltip,
   CartesianGrid,
 } from 'recharts';
-import { calculateMean } from '../../analysis/math';
+import { calculateMean, CORRELATION_DISCLAIMER } from '../../analysis/math';
 import { TimeSeriesPoint, DatasetMetadata } from '../../types/dataset';
-import { CORRELATION_DISCLAIMER } from '../../analysis/math';
 import { AlertCircle } from 'lucide-react';
+import { useTheme } from '../../context/ThemeContext';
+import { getChartPalette } from '../../styles/themeTokens';
 
 interface ScatterPlotChartProps {
   seriesA: { metadata: DatasetMetadata; data: TimeSeriesPoint[]; color: string };
@@ -25,8 +26,10 @@ export const ScatterPlotChart: React.FC<ScatterPlotChartProps> = ({
   seriesB,
   periodCutoff = '1950',
 }) => {
-  // Synchronize pairs by year
-  const { pairs, minX, maxX, regressionLine, r, rSquared } = useMemo(() => {
+  const { theme } = useTheme();
+  const palette = getChartPalette(theme);
+
+  const { pairs, regressionLine, r, rSquared } = useMemo(() => {
     const mapB = new Map<string, number>();
     seriesB.data.forEach((p) => {
       const year = p.timestamp.substring(0, 4);
@@ -48,7 +51,7 @@ export const ScatterPlotChart: React.FC<ScatterPlotChartProps> = ({
     });
 
     if (pts.length < 3) {
-      return { pairs: [], minX: 0, maxX: 0, regressionLine: [], r: 0, rSquared: 0 };
+      return { pairs: [], regressionLine: [], r: 0, rSquared: 0 };
     }
 
     const xVals = pts.map((p) => p.x);
@@ -72,11 +75,9 @@ export const ScatterPlotChart: React.FC<ScatterPlotChartProps> = ({
 
     const slope = denX === 0 ? 0 : num / denX;
     const intercept = meanY - slope * meanX;
-
     const rVal = Math.sqrt(denX * denY) === 0 ? 0 : num / Math.sqrt(denX * denY);
     const r2Val = rVal * rVal;
 
-    // Line start and end
     const linePts = [
       { x: minXVal, lineY: Number((intercept + slope * minXVal).toFixed(3)) },
       { x: maxXVal, lineY: Number((intercept + slope * maxXVal).toFixed(3)) },
@@ -84,8 +85,6 @@ export const ScatterPlotChart: React.FC<ScatterPlotChartProps> = ({
 
     return {
       pairs: pts,
-      minX: minXVal,
-      maxX: maxXVal,
       regressionLine: linePts,
       r: Number(rVal.toFixed(4)),
       rSquared: Number(r2Val.toFixed(4)),
@@ -94,45 +93,46 @@ export const ScatterPlotChart: React.FC<ScatterPlotChartProps> = ({
 
   if (pairs.length < 3) {
     return (
-      <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-6 text-center text-xs font-mono text-slate-400">
-        Pas assez de points synchrones ({pairs.length}) pour tracer le nuage de dispersion.
+      <div className="bg-[#F7F8F5] dark:bg-[#171E1B] border border-[#E7EBE6] dark:border-[#28322D] rounded-xl p-6 text-center text-xs text-[#78847D] dark:text-[#98A59E]">
+        Nombre insuffisant de points synchrones ({pairs.length}) pour tracer le nuage de dispersion.
       </div>
     );
   }
 
   return (
-    <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-5 shadow-inner">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
-          <h4 className="text-xs font-mono uppercase tracking-wider text-slate-300 font-semibold">
-            Diagramme de Dispersion Bivarié ({seriesA.metadata.shortName} ➔ {seriesB.metadata.shortName})
+          <h4 className="text-sm font-medium text-[#26352F] dark:text-[#EDF1EE]">
+            Dispersion bivariée ({seriesA.metadata.shortName} → {seriesB.metadata.shortName})
           </h4>
-          <span className="text-[11px] text-slate-400 font-mono">
+          <span className="text-xs font-mono text-[#78847D] dark:text-[#98A59E] tabular-nums">
             {pairs.length} années comparées ({periodCutoff}–2025)
           </span>
         </div>
 
-        <div className="flex items-center gap-3 text-xs font-mono">
-          <span className="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-cyan-300">
-            r = {r > 0 ? '+' : ''}{r}
+        <div className="flex items-center gap-3 text-xs font-mono tabular-nums">
+          <span className="px-2.5 py-1 rounded-md bg-[#F0F3EF] dark:bg-[#25302B] text-[#365C4A] dark:text-[#8CAE96] font-medium">
+            r = {r > 0 ? '+' : ''}
+            {r}
           </span>
-          <span className="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-slate-300">
-            R² = {(rSquared * 100).toFixed(1)}%
+          <span className="px-2.5 py-1 rounded-md bg-[#F0F3EF] dark:bg-[#25302B] text-[#26352F] dark:text-[#EDF1EE]">
+            R² = {(rSquared * 100).toFixed(1)} %
           </span>
         </div>
       </div>
 
       <div className="h-[280px] w-full">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart margin={{ top: 10, right: 20, bottom: 20, left: 10 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" opacity={0.6} />
+          <ComposedChart margin={{ top: 10, right: 20, bottom: 16, left: 10 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke={palette.grid} />
             <XAxis
               type="number"
               dataKey="x"
               name={seriesA.metadata.shortName}
               unit={` ${seriesA.metadata.unitSymbol}`}
-              stroke="#64748b"
-              tick={{ fontSize: 10, fill: '#94a3b8' }}
+              stroke={palette.axis}
+              tick={{ fontSize: 10, fill: palette.tick, fontFamily: 'var(--font-mono)' }}
               domain={['auto', 'auto']}
             />
             <YAxis
@@ -140,43 +140,41 @@ export const ScatterPlotChart: React.FC<ScatterPlotChartProps> = ({
               dataKey="y"
               name={seriesB.metadata.shortName}
               unit={` ${seriesB.metadata.unitSymbol}`}
-              stroke="#64748b"
-              tick={{ fontSize: 10, fill: '#94a3b8' }}
+              stroke={palette.axis}
+              tick={{ fontSize: 10, fill: palette.tick, fontFamily: 'var(--font-mono)' }}
               domain={['auto', 'auto']}
               width={65}
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: '#090d16',
-                borderColor: '#1e293b',
+                backgroundColor: palette.tooltipBg,
+                borderColor: palette.tooltipBorder,
                 borderRadius: '0.75rem',
-                fontSize: '11px',
-                color: '#f8fafc',
+                fontSize: '11.5px',
+                color: palette.tooltipText,
               }}
-              formatter={(val: any, name: any, item: any) => {
+              formatter={(val: any, name: any) => {
                 if (name === 'lineY') return [Number(val).toFixed(2), 'Droite de régression'];
                 return [`${Number(val).toFixed(2)}`, String(name)];
               }}
               labelFormatter={(_: any, payload: any) => {
                 const pt = payload?.[0]?.payload;
-                return pt?.year ? `Année ${pt.year}` : 'Point';
+                return pt?.year ? `Année ${pt.year}` : 'Observation';
               }}
             />
 
-            {/* Scatter points */}
             <Scatter
               name={`${seriesA.metadata.shortName} vs ${seriesB.metadata.shortName}`}
               data={pairs}
               fill={seriesB.color}
-              opacity={0.8}
+              opacity={0.78}
             />
 
-            {/* Regression line */}
             <Line
               data={regressionLine}
               dataKey="lineY"
               type="linear"
-              stroke="#a855f7"
+              stroke={palette.trendLine}
               strokeWidth={2}
               dot={false}
               isAnimationActive={false}
@@ -185,8 +183,8 @@ export const ScatterPlotChart: React.FC<ScatterPlotChartProps> = ({
         </ResponsiveContainer>
       </div>
 
-      <div className="mt-3 flex items-start gap-2 bg-slate-900/60 p-2.5 rounded-lg border border-slate-800 text-[11px] text-amber-300/90 font-mono">
-        <AlertCircle className="w-3.5 h-3.5 text-amber-400 flex-shrink-0 mt-0.5" />
+      <div className="flex items-start gap-2 bg-[#F7F1E6] dark:bg-[#2C2418] p-3 rounded-xl border border-[#E5D7BE] dark:border-[#473A26] text-xs text-[#6E4D19] dark:text-[#E5C996]">
+        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#8F6420] dark:text-[#D6A552]" aria-hidden="true" />
         <span>{CORRELATION_DISCLAIMER}</span>
       </div>
     </div>

@@ -14,6 +14,9 @@ import { normalizeSeries } from '../../analysis/normalization';
 import { NormalizationMode, TimeSeriesPoint, DatasetMetadata } from '../../types/dataset';
 import { AlertCircle, Sliders, Scale } from 'lucide-react';
 import { HelpTooltip } from '../common/HelpTooltip';
+import { useTheme } from '../../context/ThemeContext';
+import { getChartPalette } from '../../styles/themeTokens';
+import { EmptyState } from '../ui';
 
 export interface SeriesConfig {
   id: string;
@@ -34,28 +37,26 @@ export const ComparisonChart: React.FC<ComparisonChartProps> = ({
   seriesConfigs,
   onToggleSeries,
 }) => {
+  const { theme } = useTheme();
+  const palette = getChartPalette(theme);
+
   const [normMode, setNormMode] = useState<NormalizationMode>('zscore');
   const [periodPreset, setPeriodPreset] = useState<PeriodPreset>('1950-2025');
 
-  // Filter series by date range
   const dateCutoff = useMemo(() => {
     const [start] = periodPreset.split('-');
     return start;
   }, [periodPreset]);
 
-  // Active series
   const activeSeries = useMemo(() => {
     return seriesConfigs.filter((s) => s.enabled);
   }, [seriesConfigs]);
 
-  // Compute normalized series for active datasets
   const normalizedSeriesMap = useMemo(() => {
     const map = new Map<string, Array<{ timestamp: string; val: number }>>();
 
     activeSeries.forEach((s) => {
-      // Filter points after cutoff
       const filtered = s.data.filter((p) => p.timestamp >= dateCutoff);
-      // Normalize
       const norm = normalizeSeries(filtered, s.id, { mode: normMode });
       map.set(
         s.id,
@@ -66,10 +67,8 @@ export const ComparisonChart: React.FC<ComparisonChartProps> = ({
     return map;
   }, [activeSeries, dateCutoff, normMode]);
 
-  // Build merged chronological aligned timeline (by year)
   const mergedTimeline = useMemo(() => {
     const yearSet = new Set<string>();
-
     normalizedSeriesMap.forEach((pts) => {
       pts.forEach((p) => yearSet.add(p.timestamp));
     });
@@ -87,7 +86,6 @@ export const ComparisonChart: React.FC<ComparisonChartProps> = ({
     });
   }, [normalizedSeriesMap, activeSeries]);
 
-  // Compute pairwise Pearson correlation for the first 2 active series
   const correlationInfo = useMemo(() => {
     if (activeSeries.length < 2) return null;
     const sA = activeSeries[0];
@@ -100,64 +98,67 @@ export const ComparisonChart: React.FC<ComparisonChartProps> = ({
   }, [activeSeries, dateCutoff]);
 
   return (
-    <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 shadow-2xl">
-      {/* Series selection badges */}
-      <div className="mb-6">
-        <label className="text-xs font-mono uppercase tracking-wider text-slate-400 block mb-2">
+    <section className="bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] rounded-2xl p-5 sm:p-6 shadow-[0_1px_2px_rgba(38,53,47,0.03)] space-y-6">
+      {/* Series selection controls */}
+      <div className="space-y-2">
+        <label className="text-xs font-medium text-[#78847D] dark:text-[#98A59E] block">
           Séries à superposer :
         </label>
         <div className="flex flex-wrap gap-2">
-          {seriesConfigs.map((s) => {
-            return (
-              <button
-                key={s.id}
-                onClick={() => onToggleSeries(s.id)}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
-                  s.enabled
-                    ? 'bg-slate-800/90 text-white shadow-md'
-                    : 'bg-slate-950/60 text-slate-400 border-slate-800/80 hover:text-slate-200'
-                }`}
-                style={{
-                  borderColor: s.enabled ? s.color : undefined,
-                }}
-              >
-                <span
-                  className="w-2.5 h-2.5 rounded-full"
-                  style={{ backgroundColor: s.enabled ? s.color : '#64748b' }}
-                />
-                <span>{s.metadata.shortName}</span>
-                <span className="text-[10px] text-slate-400 font-mono">({s.metadata.unitSymbol})</span>
-              </button>
-            );
-          })}
+          {seriesConfigs.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => onToggleSeries(s.id)}
+              className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
+                s.enabled
+                  ? 'bg-[#F7F8F5] dark:bg-[#25302B] text-[#26352F] dark:text-[#EDF1EE]'
+                  : 'bg-[#FFFFFF] dark:bg-[#171E1B] text-[#78847D] dark:text-[#98A59E] border-[#E7EBE6] dark:border-[#28322D] hover:text-[#26352F] dark:hover:text-[#EDF1EE]'
+              }`}
+              style={{
+                borderColor: s.enabled ? s.color : undefined,
+              }}
+            >
+              <span
+                className="w-2.5 h-2.5 rounded-full shrink-0"
+                style={{ backgroundColor: s.enabled ? s.color : palette.tick }}
+                aria-hidden="true"
+              />
+              <span>{s.metadata.shortName}</span>
+              <span className="text-[11px] font-mono text-[#78847D] dark:text-[#98A59E]">
+                ({s.metadata.unitSymbol})
+              </span>
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Controls: Normalization mode & Period presets */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-800/80 mb-5">
-        <div>
-          <span className="text-xs text-slate-400 font-mono flex items-center gap-1.5 mb-1.5">
-            <Scale className="w-3.5 h-3.5 text-cyan-400" />
-            <span>Mode de normalisation mathématique :</span>
+      {/* Controls: Normalization & Period */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-[#E7EBE6] dark:border-[#2B3530]">
+        <div className="space-y-1.5">
+          <span className="text-xs text-[#78847D] dark:text-[#98A59E] flex items-center gap-1.5">
+            <Scale className="w-3.5 h-3.5 text-[#365C4A] dark:text-[#8CAE96]" aria-hidden="true" />
+            <span>Normalisation mathématique :</span>
             <HelpTooltip
               title="Modes de normalisation"
-              content="Le Z-score (centré-réduit) divise l'écart à la moyenne par l'écart-type, rendant comparables des grandeurs aux échelles dissemblables (ppm, W/m², °C). L'Indice 100 fixe la valeur de départ à 100."
+              content="Le Z-score (centré-réduit) divise l'écart à la moyenne par l'écart-type afin de comparer des grandeurs aux unités différentes (ppm, W/m², °C). L'Indice 100 fixe la valeur initiale à 100."
             />
           </span>
-          <div className="inline-flex rounded-lg bg-slate-950 p-1 border border-slate-800 text-xs">
+          <div className="inline-flex flex-wrap rounded-xl bg-[#F0F3EF] dark:bg-[#171E1B] p-1 border border-[#E7EBE6] dark:border-[#28322D] text-xs gap-0.5">
             {[
-              { id: 'zscore' as NormalizationMode, label: 'Z-Score (Écart-type)', desc: '(x - μ) / σ' },
+              { id: 'zscore' as NormalizationMode, label: 'Z-Score', desc: '(x - μ) / σ' },
               { id: 'index100' as NormalizationMode, label: 'Indice 100', desc: 'Base 100 au départ' },
-              { id: 'anomaly' as NormalizationMode, label: 'Anomalie', desc: 'Différence à la moyenne' },
-              { id: 'raw' as NormalizationMode, label: 'Valeurs brutes', desc: 'Unités physiques' },
+              { id: 'anomaly' as NormalizationMode, label: 'Anomalie', desc: 'Écart à la moyenne' },
+              { id: 'raw' as NormalizationMode, label: 'Brut', desc: 'Unités physiques' },
             ].map((mode) => (
               <button
                 key={mode.id}
+                type="button"
                 onClick={() => setNormMode(mode.id)}
-                className={`px-3 py-1.5 rounded-md transition font-medium cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg transition-colors font-medium cursor-pointer ${
                   normMode === mode.id
-                    ? 'bg-slate-800 text-cyan-300 shadow-sm border border-slate-700/60'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? 'bg-[#FFFFFF] dark:bg-[#25302B] text-[#26352F] dark:text-[#EDF1EE] shadow-xs'
+                    : 'text-[#78847D] dark:text-[#98A59E] hover:text-[#26352F] dark:hover:text-[#EDF1EE]'
                 }`}
                 title={mode.desc}
               >
@@ -167,21 +168,22 @@ export const ComparisonChart: React.FC<ComparisonChartProps> = ({
           </div>
         </div>
 
-        <div>
-          <span className="text-xs text-slate-400 font-mono flex items-center gap-1.5 mb-1.5">
-            <Sliders className="w-3.5 h-3.5 text-indigo-400" />
-            Période d'observation :
+        <div className="space-y-1.5">
+          <span className="text-xs text-[#78847D] dark:text-[#98A59E] flex items-center gap-1.5">
+            <Sliders className="w-3.5 h-3.5 text-[#719DB5]" aria-hidden="true" />
+            <span>Fenêtre temporelle :</span>
           </span>
-          <div className="inline-flex rounded-lg bg-slate-950 p-1 border border-slate-800 text-xs">
+          <div className="inline-flex flex-wrap rounded-xl bg-[#F0F3EF] dark:bg-[#171E1B] p-1 border border-[#E7EBE6] dark:border-[#28322D] text-xs gap-0.5">
             {(['1880-2025', '1900-2025', '1950-2025', '1980-2025', '2000-2025'] as PeriodPreset[]).map(
               (p) => (
                 <button
                   key={p}
+                  type="button"
                   onClick={() => setPeriodPreset(p)}
-                  className={`px-2.5 py-1.5 rounded-md transition font-mono cursor-pointer ${
+                  className={`px-2.5 py-1.5 rounded-lg transition-colors font-mono cursor-pointer ${
                     periodPreset === p
-                      ? 'bg-slate-800 text-cyan-300 shadow-sm'
-                      : 'text-slate-400 hover:text-slate-200'
+                      ? 'bg-[#FFFFFF] dark:bg-[#25302B] text-[#26352F] dark:text-[#EDF1EE] shadow-xs font-medium'
+                      : 'text-[#78847D] dark:text-[#98A59E] hover:text-[#26352F] dark:hover:text-[#EDF1EE]'
                   }`}
                 >
                   {p}
@@ -193,35 +195,36 @@ export const ComparisonChart: React.FC<ComparisonChartProps> = ({
       </div>
 
       {/* Chart */}
-      <div className="h-[380px] sm:h-[440px] w-full">
+      <div className="h-[360px] sm:h-[420px] w-full">
         {activeSeries.length === 0 ? (
-          <div className="h-full flex items-center justify-center text-slate-400 text-xs font-mono">
-            Veuillez sélectionner au moins une série à afficher ci-dessus.
-          </div>
+          <EmptyState
+            title="Aucune série active"
+            description="Sélectionnez au moins une série ci-dessus pour tracer le graphique comparatif."
+          />
         ) : (
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={mergedTimeline} margin={{ top: 10, right: 15, left: 0, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" opacity={0.7} />
+            <ComposedChart data={mergedTimeline} margin={{ top: 10, right: 16, left: 0, bottom: 5 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke={palette.grid} />
               <XAxis
                 dataKey="year"
-                stroke="#64748b"
-                tick={{ fontSize: 11, fill: '#94a3b8' }}
+                stroke={palette.axis}
+                tick={{ fontSize: 11, fill: palette.tick, fontFamily: 'var(--font-mono)' }}
                 minTickGap={30}
               />
               <YAxis
-                stroke="#64748b"
-                tick={{ fontSize: 11, fill: '#94a3b8' }}
+                stroke={palette.axis}
+                tick={{ fontSize: 11, fill: palette.tick, fontFamily: 'var(--font-mono)' }}
                 domain={['auto', 'auto']}
                 width={65}
                 unit={normMode === 'zscore' ? ' σ' : normMode === 'index100' ? ' pts' : ''}
               />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: '#090d16',
-                  borderColor: '#1e293b',
+                  backgroundColor: palette.tooltipBg,
+                  borderColor: palette.tooltipBorder,
                   borderRadius: '0.75rem',
-                  boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.8)',
-                  color: '#f8fafc',
+                  boxShadow: '0 8px 24px rgba(38, 53, 47, 0.1)',
+                  color: palette.tooltipText,
                   fontSize: '12px',
                 }}
                 formatter={(val: any, name: any) => {
@@ -239,10 +242,14 @@ export const ComparisonChart: React.FC<ComparisonChartProps> = ({
                 }}
               />
               <Legend
-                wrapperStyle={{ fontSize: '11px', paddingTop: '10px' }}
+                wrapperStyle={{ fontSize: '11.5px', paddingTop: '10px' }}
                 formatter={(val) => {
                   const s = seriesConfigs.find((cfg) => cfg.id === val);
-                  return <span className="text-slate-300 font-mono">{s?.metadata.shortName || val}</span>;
+                  return (
+                    <span className="text-[#526059] dark:text-[#B8C4BD]">
+                      {s?.metadata.shortName || val}
+                    </span>
+                  );
                 }}
               />
 
@@ -262,67 +269,62 @@ export const ComparisonChart: React.FC<ComparisonChartProps> = ({
         )}
       </div>
 
-      {/* Correlation panel (Active if >= 2 series) */}
+      {/* Correlation Summary Panel */}
       {correlationInfo && (
-        <div className="mt-6 bg-slate-950/80 border border-slate-800 rounded-xl p-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-mono uppercase tracking-wider text-slate-300 font-semibold">
-                Analyse de Corrélation Statistique :
-              </span>
-              <span className="text-xs text-cyan-300 font-mono">
+        <div className="bg-[#F7F8F5] dark:bg-[#171E1B] border border-[#E7EBE6] dark:border-[#28322D] rounded-xl p-4 sm:p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="text-xs font-medium text-[#26352F] dark:text-[#EDF1EE]">
+              Corrélation statistique :{' '}
+              <span className="text-[#365C4A] dark:text-[#8CAE96] font-mono">
                 {correlationInfo.seriesA} ↔ {correlationInfo.seriesB}
               </span>
             </div>
-            <div className="text-xs font-mono text-slate-400">
+            <div className="text-xs font-mono text-[#78847D] dark:text-[#98A59E] tabular-nums">
               {correlationInfo.commonPointsCount} années synchronisées ({dateCutoff}–2025)
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3 text-xs font-mono">
-            <div className="bg-slate-900/80 border border-slate-800 rounded-lg p-2.5">
-              <span className="text-slate-400 block text-[11px]">Coefficient de Pearson (r) :</span>
-              <span
-                className={`text-base font-bold ${
-                  correlationInfo.pearsonR > 0.5
-                    ? 'text-cyan-400'
-                    : correlationInfo.pearsonR < -0.5
-                    ? 'text-blue-400'
-                    : 'text-slate-300'
-                }`}
-              >
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div className="bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] rounded-xl p-3">
+              <span className="text-[#78847D] dark:text-[#98A59E] block text-[11px]">
+                Coefficient de Pearson (r)
+              </span>
+              <span className="text-lg font-mono font-semibold text-[#365C4A] dark:text-[#8CAE96] tabular-nums">
                 {correlationInfo.pearsonR > 0 ? '+' : ''}
                 {correlationInfo.pearsonR}
               </span>
             </div>
 
-            <div className="bg-slate-900/80 border border-slate-800 rounded-lg p-2.5">
-              <span className="text-slate-400 block text-[11px]">Coefficient R² (variance expliquée) :</span>
-              <span className="text-base font-bold text-slate-200">
+            <div className="bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] rounded-xl p-3">
+              <span className="text-[#78847D] dark:text-[#98A59E] block text-[11px]">
+                Variance partagée (R²)
+              </span>
+              <span className="text-lg font-mono font-semibold text-[#26352F] dark:text-[#EDF1EE] tabular-nums">
                 {(correlationInfo.rSquared * 100).toFixed(1)} %
               </span>
             </div>
 
-            <div className="bg-slate-900/80 border border-slate-800 rounded-lg p-2.5">
-              <span className="text-slate-400 block text-[11px]">Diagnostic mathématique :</span>
-              <span className="text-slate-300 text-[11px] block mt-0.5">
+            <div className="bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] rounded-xl p-3">
+              <span className="text-[#78847D] dark:text-[#98A59E] block text-[11px]">
+                Lecture mathématique
+              </span>
+              <span className="text-[#26352F] dark:text-[#D5DDD8] text-xs block mt-1">
                 {correlationInfo.interpretation}
               </span>
             </div>
           </div>
 
-          {/* Scientific Disclaimer (Non-negotiable requirement #4) */}
-          <div className="bg-amber-950/30 border border-amber-800/40 rounded-lg p-3 flex items-start gap-2.5 text-xs text-amber-200/90 leading-relaxed">
-            <AlertCircle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
+          <div className="bg-[#F7F1E6] dark:bg-[#2C2418] border border-[#E5D7BE] dark:border-[#473A26] rounded-xl p-3.5 flex items-start gap-2.5 text-xs text-[#6E4D19] dark:text-[#E5C996] leading-relaxed">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#8F6420] dark:text-[#D6A552]" aria-hidden="true" />
             <div>
-              <strong className="text-amber-300 font-semibold block mb-0.5">
-                Règle épistémologique essentielle :
+              <strong className="font-semibold block mb-0.5">
+                Règle épistémologique : Corrélation ≠ Causalité
               </strong>
               {CORRELATION_DISCLAIMER}
             </div>
           </div>
         </div>
       )}
-    </div>
+    </section>
   );
 };

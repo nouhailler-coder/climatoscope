@@ -1,22 +1,19 @@
 import React, { useEffect, useState } from 'react';
+import {
+  Calculator,
+  Clock,
+  Database,
+  ExternalLink,
+  Radio,
+  Search,
+  Trash2,
+} from 'lucide-react';
 import { datasetService } from '../services/dataset-service';
 import { dbService } from '../services/db';
 import { DatasetMetadata } from '../types/dataset';
 import { StatusBadge } from '../components/common/StatusBadge';
 import { ContextualBanner } from '../components/common/ContextualBanner';
-import { HelpTooltip } from '../components/common/HelpTooltip';
-import {
-  BookOpen,
-  ExternalLink,
-  Trash2,
-  Database,
-  Radio,
-  Clock,
-  Calculator,
-  Search,
-  CheckCircle2,
-  Layers,
-} from 'lucide-react';
+import { PageHeader, CollapsiblePanel, EmptyState } from '../components/ui';
 
 type FilterCategory = 'all' | 'live' | 'historical' | 'derived';
 
@@ -24,6 +21,7 @@ export const SourcesPage: React.FC = () => {
   const [catalog, setCatalog] = useState<DatasetMetadata[]>([]);
   const [cacheCount, setCacheCount] = useState<number>(0);
   const [clearing, setClearing] = useState<boolean>(false);
+  const [confirmClear, setConfirmClear] = useState<boolean>(false);
   const [activeFilter, setActiveFilter] = useState<FilterCategory>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -39,28 +37,26 @@ export const SourcesPage: React.FC = () => {
   }, []);
 
   const handleClearCache = async () => {
-    if (confirm('Voulez-vous vider le cache local IndexedDB ? Les données seront re-téléchargées.')) {
-      setClearing(true);
-      await dbService.clearCache();
-      await loadData();
-      setClearing(false);
-    }
+    setClearing(true);
+    await dbService.clearCache();
+    await loadData();
+    setClearing(false);
+    setConfirmClear(false);
   };
 
   const filteredCatalog = catalog.filter((meta) => {
-    // Filter by type
     if (activeFilter === 'live' && meta.provenanceType !== 'live_feed') return false;
     if (activeFilter === 'historical' && meta.provenanceType !== 'embedded_historical') return false;
     if (activeFilter === 'derived' && !meta.isDerived) return false;
 
-    // Filter by search
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
-      const matchName = meta.name.toLowerCase().includes(q);
-      const matchSource = meta.source.toLowerCase().includes(q);
-      const matchOrg = meta.organization.toLowerCase().includes(q);
-      const matchVar = meta.variable.toLowerCase().includes(q);
-      return matchName || matchSource || matchOrg || matchVar;
+      return (
+        meta.name.toLowerCase().includes(q) ||
+        meta.source.toLowerCase().includes(q) ||
+        meta.organization.toLowerCase().includes(q) ||
+        meta.variable.toLowerCase().includes(q)
+      );
     }
     return true;
   });
@@ -70,235 +66,262 @@ export const SourcesPage: React.FC = () => {
   const countDerived = catalog.filter((m) => m.isDerived).length;
 
   return (
-    <div className="space-y-6">
-      {/* Title & Overview */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-800">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-slate-900 border border-slate-700 text-cyan-400">
-              <BookOpen className="w-6 h-6" />
+    <div className="space-y-8">
+      <PageHeader
+        category="Outils & Données"
+        title="Sources & traçabilité scientifique"
+        description="Registre complet des jeux de données : organisme émetteur, date de dernière observation, méthode de récupération et statut de provenance."
+        helpTitle="Traçabilité de bout en bout"
+        helpContent="Chaque série distingue explicitement les flux réseau en direct (live_feed), les archives historiques embarquées hors ligne (embedded_historical) et les séries dérivées."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] text-xs font-mono text-[#526059] dark:text-[#B8C4BD] tabular-nums">
+              <Database className="w-3.5 h-3.5 text-[#365C4A] dark:text-[#8CAE96]" aria-hidden="true" />
+              <span>Cache : {cacheCount} jeux</span>
             </div>
-            <div>
-              <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-                <span>Registre des Sources & Traçabilité Scientifique</span>
-                <HelpTooltip
-                  title="Traçabilité de bout en bout"
-                  content="Chaque série dispose d'une fiche d'identité complète : organisme émetteur, protocole d'acquisition, licence open-data, statut de provenance (flux en direct, historique embarqué ou dérivé)."
-                />
-              </h2>
-              <p className="text-xs text-slate-400 font-mono">
-                Inventaire officiel des séries, protocoles d'actualisation et méthodes de dérivation
-              </p>
-            </div>
-          </div>
-        </div>
 
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs font-mono text-slate-300">
-            <Database className="w-3.5 h-3.5 text-cyan-400" />
-            <span>Cache IndexedDB : {cacheCount} jeux stockés</span>
+            {!confirmClear ? (
+              <button
+                type="button"
+                onClick={() => setConfirmClear(true)}
+                disabled={clearing || cacheCount === 0}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F8EDE9] dark:bg-[#311E19] hover:bg-[#F3DFD8] dark:hover:bg-[#3E2620] text-[#A65339] dark:text-[#E5987F] border border-[#E8CEC6] dark:border-[#54342B] text-xs font-medium transition-colors cursor-pointer disabled:opacity-40"
+              >
+                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Vider le cache</span>
+              </button>
+            ) : (
+              <div className="inline-flex items-center gap-1.5 bg-[#F8EDE9] dark:bg-[#311E19] border border-[#E8CEC6] dark:border-[#54342B] rounded-xl px-2.5 py-1 text-xs">
+                <span className="text-[#A65339] dark:text-[#E5987F] font-medium">Confirmer ?</span>
+                <button
+                  type="button"
+                  onClick={handleClearCache}
+                  disabled={clearing}
+                  className="px-2 py-0.5 rounded-md bg-[#B65A40] text-white font-medium cursor-pointer"
+                >
+                  Oui
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmClear(false)}
+                  className="px-2 py-0.5 rounded-md text-[#526059] dark:text-[#B8C4BD] hover:bg-[#FFFFFF] dark:hover:bg-[#1D2522] cursor-pointer"
+                >
+                  Annuler
+                </button>
+              </div>
+            )}
           </div>
-          <button
-            onClick={handleClearCache}
-            disabled={clearing}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 border border-rose-800/40 text-xs font-medium transition cursor-pointer"
-            title="Purger le cache local"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>Vider le cache</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Contextual Onboarding Banner */}
-      <ContextualBanner
-        screenId="sources_catalog"
-        title="Architecture de provenance, Open Data & Intégrité scientifique"
-        summary="ClimatOSCOPE garantit l'origine et l'intégrité de chaque observation. Toutes les métadonnées sont traçables jusqu'aux fichiers sources des agences de recherche mondiales."
-        sourceOrg="NASA, NOAA, Berkeley Earth, LASP, SILSO, NSIDC, ECMWF"
-        methodologyNote="Distinction claire entre les séries à flux direct (live_feed), les séries historiques vérifiées embarquées hors-ligne (embedded_historical) et les séries dérivées analytiquement (isDerived). Stockage local haute fidélité via IndexedDB."
-        keyTakeaway="Toutes les données sont issues du domaine public ou de licences Creative Commons. L'application ne modifie jamais les valeurs brutes émanant des organismes officiels."
-        defaultOpen={true}
+        }
       />
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-slate-900/60 border border-slate-800 p-3 rounded-2xl">
-        <div className="flex flex-wrap items-center gap-1.5 text-xs font-mono">
-          <button
-            onClick={() => setActiveFilter('all')}
-            className={`px-3 py-1.5 rounded-xl transition font-medium cursor-pointer ${
-              activeFilter === 'all'
-                ? 'bg-slate-800 text-white shadow-sm border border-slate-700'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            Toutes les séries ({catalog.length})
-          </button>
-          <button
-            onClick={() => setActiveFilter('live')}
-            className={`px-3 py-1.5 rounded-xl transition font-medium flex items-center gap-1.5 cursor-pointer ${
-              activeFilter === 'live'
-                ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-700/60'
-                : 'text-slate-400 hover:text-emerald-300'
-            }`}
-          >
-            <Radio className="w-3.5 h-3.5 text-emerald-400" />
-            <span>En direct ({countLive})</span>
-          </button>
-          <button
-            onClick={() => setActiveFilter('historical')}
-            className={`px-3 py-1.5 rounded-xl transition font-medium flex items-center gap-1.5 cursor-pointer ${
-              activeFilter === 'historical'
-                ? 'bg-purple-950/80 text-purple-300 border border-purple-700/60'
-                : 'text-slate-400 hover:text-purple-300'
-            }`}
-          >
-            <Clock className="w-3.5 h-3.5 text-purple-400" />
-            <span>Historiques embarqués ({countHist})</span>
-          </button>
-          <button
-            onClick={() => setActiveFilter('derived')}
-            className={`px-3 py-1.5 rounded-xl transition font-medium flex items-center gap-1.5 cursor-pointer ${
-              activeFilter === 'derived'
-                ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-700/60'
-                : 'text-slate-400 hover:text-cyan-300'
-            }`}
-          >
-            <Calculator className="w-3.5 h-3.5 text-cyan-400" />
-            <span>Séries dérivées ({countDerived})</span>
-          </button>
+      <div className="bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] rounded-2xl p-3 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1 text-xs">
+          {[
+            { id: 'all' as FilterCategory, label: `Toutes (${catalog.length})`, icon: null },
+            {
+              id: 'live' as FilterCategory,
+              label: `En direct (${countLive})`,
+              icon: <Radio className="w-3.5 h-3.5" aria-hidden="true" />,
+            },
+            {
+              id: 'historical' as FilterCategory,
+              label: `Historiques (${countHist})`,
+              icon: <Clock className="w-3.5 h-3.5" aria-hidden="true" />,
+            },
+            {
+              id: 'derived' as FilterCategory,
+              label: `Dérivées (${countDerived})`,
+              icon: <Calculator className="w-3.5 h-3.5" aria-hidden="true" />,
+            },
+          ].map((f) => {
+            const active = activeFilter === f.id;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setActiveFilter(f.id)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-colors font-medium cursor-pointer ${
+                  active
+                    ? 'bg-[#365C4A] dark:bg-[#6FA186] text-white dark:text-[#111614]'
+                    : 'text-[#526059] dark:text-[#98A59E] hover:bg-[#F7F8F5] dark:hover:bg-[#232D29] hover:text-[#26352F] dark:hover:text-[#EDF1EE]'
+                }`}
+              >
+                {f.icon}
+                <span>{f.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         <div className="relative min-w-[240px]">
-          <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search
+            className="w-4 h-4 text-[#78847D] dark:text-[#98A59E] absolute left-3 top-1/2 -translate-y-1/2"
+            aria-hidden="true"
+          />
           <input
-            type="text"
+            type="search"
             placeholder="Filtrer par nom, source ou variable..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-9 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500/50"
+            aria-label="Filtrer les sources de données"
+            className="w-full bg-[#F7F8F5] dark:bg-[#171E1B] border border-[#E7EBE6] dark:border-[#28322D] rounded-xl pl-9 pr-3 py-2 text-xs text-[#26352F] dark:text-[#EDF1EE] placeholder-[#78847D] dark:placeholder-[#98A59E] focus:outline-none focus:border-[#365C4A]"
           />
         </div>
       </div>
 
-      {/* Datasets Catalog Cards */}
-      <div className="grid grid-cols-1 gap-6">
-        {filteredCatalog.map((meta) => {
-          const status = meta.provenanceType === 'embedded_historical' ? 'embedded_historical' : 'live';
-          const lastObs = meta.lastObservationDate || meta.endDate;
+      {/* Catalog List */}
+      {filteredCatalog.length === 0 ? (
+        <EmptyState
+          title="Aucune source correspondante"
+          description="Modifiez votre filtre ou votre terme de recherche pour afficher les séries disponibles."
+        />
+      ) : (
+        <div className="grid grid-cols-1 gap-5">
+          {filteredCatalog.map((meta) => {
+            const status = meta.provenanceType === 'embedded_historical' ? 'embedded_historical' : 'live';
+            const lastObs = meta.lastObservationDate || meta.endDate;
 
-          return (
-            <div
-              key={meta.id}
-              className="bg-slate-900/70 border border-slate-800 hover:border-slate-700/80 rounded-2xl p-6 shadow-xl space-y-4 transition"
-            >
-              <div className="flex flex-col md:flex-row md:items-start justify-between gap-3 pb-3 border-b border-slate-800/80">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-base sm:text-lg font-bold text-white font-sans">
-                      {meta.name}
-                    </h3>
-                    <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-800 text-cyan-400 border border-slate-700">
-                      {meta.variableSymbol}
-                    </span>
-                    {meta.isDerived && (
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-950/80 text-cyan-300 border border-cyan-700/60">
-                        Série dérivée
+            return (
+              <article
+                key={meta.id}
+                className="bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] rounded-2xl p-5 sm:p-6 space-y-4"
+              >
+                <div className="flex flex-col md:flex-row md:items-start justify-between gap-3 pb-3 border-b border-[#F0F3EF] dark:border-[#26302B]">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-serif text-lg font-semibold text-[#26352F] dark:text-[#EDF1EE]">
+                        {meta.name}
+                      </h3>
+                      <span className="text-xs font-mono text-[#78847D] dark:text-[#98A59E]">
+                        ({meta.variableSymbol})
                       </span>
-                    )}
+                      {meta.isDerived && (
+                        <span className="text-[11px] font-medium text-[#3F6F89] dark:text-[#8DC0DA]">
+                          · Série dérivée
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-[#365C4A] dark:text-[#8CAE96] font-medium">
+                      {meta.organization} · {meta.source}
+                    </p>
                   </div>
-                  <p className="text-xs text-cyan-400/90 font-mono mt-1 flex items-center gap-2">
-                    <span>{meta.organization}</span>
-                    <span className="text-slate-600">·</span>
-                    <span>{meta.source}</span>
-                  </p>
-                </div>
 
-                <div className="flex items-center gap-2">
                   <StatusBadge
                     status={status}
                     lastObservationDate={lastObs}
                     retrievedAt={meta.retrievedAt}
                   />
                 </div>
-              </div>
 
-              <p className="text-xs text-slate-300 leading-relaxed">
-                {meta.description}
-              </p>
+                <p className="text-xs sm:text-sm text-[#526059] dark:text-[#B8C4BD] leading-relaxed">
+                  {meta.description}
+                </p>
 
-              {/* 4 Provenance Scientific Attributes */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs font-mono">
-                <div className="bg-slate-950/70 p-3 rounded-xl border border-slate-800/80">
-                  <span className="text-slate-400 block text-[11px]">Dernière observation :</span>
-                  <span className="text-emerald-400 font-bold text-sm">{lastObs}</span>
-                  <span className="text-[10px] text-slate-500 block mt-0.5">Plage : {meta.startDate} → {lastObs}</span>
-                </div>
-                <div className="bg-slate-950/70 p-3 rounded-xl border border-slate-800/80">
-                  <span className="text-slate-400 block text-[11px]">Date de récupération :</span>
-                  <span className="text-slate-200 font-semibold">{meta.retrievedAt}</span>
-                  <span className="text-[10px] text-slate-500 block mt-0.5">Fréquence : {meta.frequency}</span>
-                </div>
-                <div className="bg-slate-950/70 p-3 rounded-xl border border-slate-800/80">
-                  <span className="text-slate-400 block text-[11px]">Mode de mise à jour :</span>
-                  <span className="text-cyan-400 font-medium">
-                    {meta.provenanceType === 'live_feed'
-                      ? 'Flux réseau en direct'
-                      : meta.provenanceType === 'embedded_historical'
-                      ? 'Historique embarqué'
-                      : 'Calcul dérivé synchrone'}
-                  </span>
-                  <span className="text-[10px] text-slate-500 block mt-0.5">
-                    {meta.license || 'Licence institutionnelle ouverte'}
-                  </span>
-                </div>
-                <div className="bg-slate-950/70 p-3 rounded-xl border border-slate-800/80">
-                  <span className="text-slate-400 block text-[11px]">Période de référence :</span>
-                  <span className="text-amber-300 font-medium">{meta.baselinePeriod || 'Valeurs directes'}</span>
-                  <span className="text-[10px] text-slate-500 block mt-0.5">Unité : {meta.unit}</span>
-                </div>
-              </div>
-
-              {/* Calculation method if derived */}
-              {(meta.isDerived || meta.calculationMethod) && (
-                <div className="bg-slate-950/80 p-3.5 rounded-xl border border-slate-800 text-xs font-mono space-y-1">
-                  <div className="flex items-center gap-1.5 text-cyan-300 font-sans font-semibold">
-                    <Calculator className="w-4 h-4 text-cyan-400" />
-                    <span>Méthode de calcul & formulation scientifique :</span>
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs font-mono tabular-nums">
+                  <div className="bg-[#F7F8F5] dark:bg-[#171E1B] p-3 rounded-xl border border-[#E7EBE6] dark:border-[#28322D]">
+                    <span className="font-sans text-[#78847D] dark:text-[#98A59E] block text-[11px]">
+                      Dernière observation
+                    </span>
+                    <strong className="text-sm text-[#365C4A] dark:text-[#8CAE96] block mt-0.5">
+                      {lastObs}
+                    </strong>
+                    <span className="text-[11px] text-[#78847D] dark:text-[#98A59E] block">
+                      {meta.startDate} → {lastObs}
+                    </span>
                   </div>
-                  <p className="text-slate-300 text-[11px] leading-relaxed">
-                    {meta.calculationMethod || 'Série obtenue par dérivation mathématique et pondération spatio-temporelle.'}
-                  </p>
-                </div>
-              )}
 
-              {/* Direct URLs and Documentation */}
-              <div className="flex flex-wrap items-center gap-4 pt-1 text-xs">
-                <a
-                  href={meta.sourceUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-cyan-400 hover:text-cyan-300 font-medium inline-flex items-center gap-1.5 transition"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  <span>Dépôt officiel des données ({meta.source})</span>
-                </a>
-                {meta.methodologyUrl && (
+                  <div className="bg-[#F7F8F5] dark:bg-[#171E1B] p-3 rounded-xl border border-[#E7EBE6] dark:border-[#28322D]">
+                    <span className="font-sans text-[#78847D] dark:text-[#98A59E] block text-[11px]">
+                      Date d’extraction
+                    </span>
+                    <strong className="text-sm text-[#26352F] dark:text-[#EDF1EE] block mt-0.5">
+                      {meta.retrievedAt}
+                    </strong>
+                    <span className="text-[11px] text-[#78847D] dark:text-[#98A59E] block">
+                      Fréq. : {meta.frequency}
+                    </span>
+                  </div>
+
+                  <div className="bg-[#F7F8F5] dark:bg-[#171E1B] p-3 rounded-xl border border-[#E7EBE6] dark:border-[#28322D]">
+                    <span className="font-sans text-[#78847D] dark:text-[#98A59E] block text-[11px]">
+                      Mode de provenance
+                    </span>
+                    <strong className="text-xs font-sans text-[#26352F] dark:text-[#EDF1EE] block mt-0.5">
+                      {meta.provenanceType === 'live_feed'
+                        ? 'Flux réseau en direct'
+                        : meta.provenanceType === 'embedded_historical'
+                        ? 'Historique embarqué'
+                        : 'Calcul dérivé'}
+                    </strong>
+                    <span className="text-[11px] font-sans text-[#78847D] dark:text-[#98A59E] block truncate">
+                      {meta.license || 'Domaine public / Open Data'}
+                    </span>
+                  </div>
+
+                  <div className="bg-[#F7F8F5] dark:bg-[#171E1B] p-3 rounded-xl border border-[#E7EBE6] dark:border-[#28322D]">
+                    <span className="font-sans text-[#78847D] dark:text-[#98A59E] block text-[11px]">
+                      Période de référence
+                    </span>
+                    <strong className="text-xs text-[#26352F] dark:text-[#EDF1EE] block mt-0.5">
+                      {meta.baselinePeriod || 'Valeurs directes'}
+                    </strong>
+                    <span className="text-[11px] font-sans text-[#78847D] dark:text-[#98A59E] block">
+                      Unité : {meta.unit}
+                    </span>
+                  </div>
+                </div>
+
+                {(meta.isDerived || meta.calculationMethod) && (
+                  <CollapsiblePanel
+                    title="Méthode de calcul et formulation"
+                    icon={<Calculator className="w-4 h-4" />}
+                    defaultOpen={false}
+                  >
+                    <p className="text-xs font-mono text-[#526059] dark:text-[#B8C4BD] leading-relaxed pt-1">
+                      {meta.calculationMethod ||
+                        'Série obtenue par dérivation mathématique et pondération spatio-temporelle.'}
+                    </p>
+                  </CollapsiblePanel>
+                )}
+
+                <div className="flex flex-wrap items-center gap-4 pt-1 text-xs">
                   <a
-                    href={meta.methodologyUrl}
+                    href={meta.sourceUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-slate-400 hover:text-slate-200 inline-flex items-center gap-1.5 transition"
+                    className="inline-flex items-center gap-1.5 text-[#365C4A] dark:text-[#8CAE96] hover:underline font-medium"
                   >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                    <span>Documentation méthodologique & publications</span>
+                    <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Dépôt officiel ({meta.source})</span>
                   </a>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+                  {meta.methodologyUrl && (
+                    <a
+                      href={meta.methodologyUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 text-[#78847D] dark:text-[#98A59E] hover:text-[#26352F] dark:hover:text-[#EDF1EE]"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Documentation méthodologique</span>
+                    </a>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      <ContextualBanner
+        screenId="sources_catalog"
+        title="Architecture de provenance, Open Data & intégrité"
+        summary="ClimatOSCOPE conserve la traçabilité de chaque observation jusqu'aux dépôts publics des instituts scientifiques."
+        sourceOrg="NASA, NOAA, Berkeley Earth, LASP, SILSO, NSIDC, ECMWF"
+        methodologyNote="Séparation stricte entre flux en direct (live_feed), archives historiques vérifiées (embedded_historical) et calculs dérivés (isDerived)."
+        keyTakeaway="Toutes les valeurs brutes proviennent de jeux de données ouverts et restent vérifiables à la source."
+        defaultOpen={false}
+      />
     </div>
   );
 };

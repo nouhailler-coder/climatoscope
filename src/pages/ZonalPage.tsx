@@ -1,10 +1,4 @@
-/**
- * ClimatOSCOPE — Module Réanalyses Copernicus ERA5 & Amplification Polaire
- * Décomposition du réchauffement par bandes latitudinales (1950-2024)
- * Mise en évidence rigoureuse de l'amplification arctique (3 à 4x la moyenne mondiale).
- */
-
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ResponsiveContainer,
   ComposedChart,
@@ -15,33 +9,28 @@ import {
   CartesianGrid,
   Legend,
   ReferenceLine,
-  Area,
 } from 'recharts';
+import { Download, ExternalLink, Flame } from 'lucide-react';
 import { QualityBadge } from '../components/common/QualityBadge';
 import { StatusBadge } from '../components/common/StatusBadge';
 import { ContextualBanner } from '../components/common/ContextualBanner';
-import { HelpTooltip } from '../components/common/HelpTooltip';
+import {
+  PageHeader,
+  MetricCard,
+  ChartCard,
+  CollapsiblePanel,
+} from '../components/ui';
 import { useDataset } from '../hooks/useDataset';
 import { ZONAL_ANNUAL_DATA } from '../data/baseline/zonal-era5-polar';
 import { exportToCsv, exportToJson } from '../utils/export';
-import {
-  Download,
-  Info,
-  Globe,
-  TrendingUp,
-  Layers,
-  Thermometer,
-  ShieldAlert,
-  ArrowUpRight,
-  Flame,
-  ExternalLink,
-  Calculator,
-  Calendar,
-  Radio,
-} from 'lucide-react';
+import { useTheme } from '../context/ThemeContext';
+import { getChartPalette, getDomainColor } from '../styles/themeTokens';
 
 export const ZonalPage: React.FC = () => {
+  const { theme } = useTheme();
+  const palette = getChartPalette(theme);
   const arctic = useDataset('zonal-temp-arctic-era5');
+
   const [selectedBands, setSelectedBands] = useState<Record<string, boolean>>({
     arctic: true,
     northMid: true,
@@ -56,7 +45,6 @@ export const ZonalPage: React.FC = () => {
   };
 
   const latestRecord = ZONAL_ANNUAL_DATA[ZONAL_ANNUAL_DATA.length - 1];
-  const baselineRecord = ZONAL_ANNUAL_DATA[0];
 
   const handleExport = (format: 'csv' | 'json') => {
     const exportData = ZONAL_ANNUAL_DATA.map((r) => ({
@@ -69,350 +57,284 @@ export const ZonalPage: React.FC = () => {
       Moyenne_Mondiale_C: r.global,
       Facteur_Amplification_Arctique: r.amplificationFactor,
     }));
+    const stamp = new Date().toISOString().slice(0, 10);
     if (format === 'csv') {
-      exportToCsv(exportData, `climatoscpe-zonal-era5-${new Date().toISOString().slice(0, 10)}.csv`);
+      exportToCsv(exportData, `climatoscope-zonal-era5-${stamp}.csv`);
     } else {
-      exportToJson(exportData, `climatoscpe-zonal-era5-${new Date().toISOString().slice(0, 10)}.json`);
+      exportToJson(exportData, `climatoscope-zonal-era5-${stamp}.json`);
     }
   };
 
+  const bands = [
+    {
+      id: 'arctic',
+      label: 'Arctique (90°N–64°N)',
+      color: getDomainColor('temperature', theme),
+      width: 2.6,
+    },
+    {
+      id: 'northMid',
+      label: 'Tempéré Nord (64°N–24°N)',
+      color: getDomainColor('volcano', theme),
+      width: 1.8,
+    },
+    {
+      id: 'tropics',
+      label: 'Tropiques (24°N–24°S)',
+      color: getDomainColor('biosphere', theme),
+      width: 1.8,
+    },
+    {
+      id: 'southMid',
+      label: 'Tempéré Sud (24°S–64°S)',
+      color: getDomainColor('ocean', theme),
+      width: 1.8,
+    },
+    {
+      id: 'antarctic',
+      label: 'Antarctique (64°S–90°S)',
+      color: getDomainColor('aerosols', theme),
+      width: 1.8,
+    },
+    {
+      id: 'global',
+      label: 'Moyenne mondiale',
+      color: getDomainColor('solar', theme),
+      width: 2.2,
+      dashed: true,
+    },
+  ];
+
   return (
     <div className="space-y-8">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-800">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-violet-950/60 border border-violet-700/40 text-violet-400">
-              <Globe className="w-6 h-6" />
+      <PageHeader
+        category="Atmosphère & Surface"
+        title="Réanalyses ERA5 & Amplification polaire"
+        description="Décomposition des anomalies thermiques par bandes latitudinales pour observer l’asymétrie entre hautes latitudes et tropiques."
+        helpTitle="Amplification arctique"
+        helpContent="Les réanalyses Copernicus ERA5 et NASA GISS montrent que le bassin arctique se réchauffe 3 à 4 fois plus vite que la moyenne planétaire."
+        actions={
+          <>
+            <StatusBadge
+              status={arctic.status}
+              onRefresh={arctic.refresh}
+              lastObservationDate={String(latestRecord.year)}
+              retrievedAt={arctic.dataset?.metadata.retrievedAt}
+            />
+            <QualityBadge report={arctic.qualityReport} />
+            <div className="inline-flex rounded-xl bg-[#F0F3EF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => handleExport('csv')}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[#526059] dark:text-[#B8C4BD] hover:text-[#26352F] dark:hover:text-[#EDF1EE] hover:bg-[#FFFFFF] dark:hover:bg-[#25302B] transition-colors cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>CSV</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleExport('json')}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[#526059] dark:text-[#B8C4BD] hover:text-[#26352F] dark:hover:text-[#EDF1EE] hover:bg-[#FFFFFF] dark:hover:bg-[#25302B] transition-colors cursor-pointer"
+              >
+                <span>JSON</span>
+              </button>
             </div>
-            <div>
-              <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-                <span>Module 🌎 Réanalyses ERA5 & Amplification Polaire</span>
-                <HelpTooltip
-                  title="Amplification Arctique"
-                  content="Ce module décompose les anomalies thermiques par bandes de latitude pour observer pourquoi les hautes latitudes polaires se réchauffent 3 à 4 fois plus vite que les tropiques."
-                />
-              </h2>
-              <p className="text-xs text-slate-400 font-mono">
-                Anomalies thermiques décomposées par bandes de latitude (Copernicus ERA5 & NASA GISS)
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <StatusBadge status={arctic.status} onRefresh={arctic.refresh} />
-          <QualityBadge report={arctic.qualityReport} />
-          <div className="inline-flex rounded-lg bg-slate-900 border border-slate-800 p-0.5">
-            <button
-              onClick={() => handleExport('csv')}
-              className="flex items-center gap-1.5 px-2.5 py-1 text-xs text-slate-300 hover:text-white hover:bg-slate-800 rounded-md transition cursor-pointer"
-              title="Exporter les anomalies zonales en CSV"
-            >
-              <Download className="w-3.5 h-3.5" /> CSV
-            </button>
-            <button
-              onClick={() => handleExport('json')}
-              className="flex items-center gap-1.5 px-2.5 py-1 text-xs text-slate-300 hover:text-white hover:bg-slate-800 rounded-md transition cursor-pointer"
-              title="Exporter les anomalies zonales en JSON"
-            >
-              JSON
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Contextual Onboarding Banner */}
-      <ContextualBanner
-        screenId="zonal_era5"
-        title="Amplification polaire & distribution latitudinale"
-        summary="Les réanalyses météorologiques ERA5 et les séries NASA GISS mettent en évidence une asymétrie thermique marquée entre l'Arctique et les régions équatoriales."
-        sourceOrg="Copernicus ECMWF (ERA5) & NASA GISS"
-        methodologyNote="Anomalies annuelles calculées par rapport à la climatologie de référence 1951-1980 sur 5 bandes zonales (Arctique 90°N-64°N, Tempéré Nord 64°N-24°N, Tropiques 24°N-24°S, Tempéré Sud 24°S-64°S, Antarctique 64°S-90°S)."
-        keyTakeaway="La fonte de la banquise arctique réduit l'albédo de surface (de ~0.8 à ~0.07 pour l'océan ouvert), créant une rétroaction positive majeure qui amplifie le réchauffement polaire de 3 à 4 fois par rapport à la moyenne globale."
-        defaultOpen={true}
+          </>
+        }
       />
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-mono text-slate-400 block">Arctique (90°N–64°N, {latestRecord.year}) :</span>
-            <HelpTooltip
-              title="Bande Arctique"
-              content="Comprend le bassin océanique arctique, le Groenland et le nord de la Sibérie/Canada. C'est la zone du globe connaissant le réchauffement le plus rapide."
-            />
-          </div>
-          <div className="flex items-baseline gap-2 mt-1">
-            <span className="text-2xl font-bold font-mono text-rose-400">+{latestRecord.arctic.toFixed(2)}</span>
-            <span className="text-xs font-mono text-slate-400">°C</span>
-          </div>
-          <span className="text-[10px] text-rose-300 font-mono block mt-1">
-            Anomalie vs climatologie 1951-1980
-          </span>
-        </div>
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <MetricCard
+          label="Arctique (90°N–64°N)"
+          accent="terracotta"
+          value={`+${latestRecord.arctic.toFixed(2)}`}
+          unit="°C"
+          referenceDate={String(latestRecord.year)}
+          sublabel="Réf. 1951–1980"
+          helpTitle="Bande Arctique"
+          helpContent="Comprend le bassin océanique arctique, le Groenland et le nord de la Sibérie et du Canada."
+        />
+        <MetricCard
+          label="Moyenne mondiale"
+          accent="ochre"
+          value={`+${latestRecord.global.toFixed(2)}`}
+          unit="°C"
+          referenceDate={String(latestRecord.year)}
+          sublabel="Pondération cos(latitude)"
+        />
+        <MetricCard
+          label="Amplification arctique"
+          accent="ocean"
+          value={`${latestRecord.amplificationFactor.toFixed(1)}×`}
+          unit="plus rapide"
+          sublabel="Ratio ΔT Arctique / ΔT Global"
+        />
+        <MetricCard
+          label="Ceinture tropicale (24°N–24°S)"
+          accent="sage"
+          value={`+${latestRecord.tropics.toFixed(2)}`}
+          unit="°C"
+          referenceDate={String(latestRecord.year)}
+          sublabel="Forte inertie thermique océanique"
+        />
+      </section>
 
-        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-mono text-slate-400 block">Moyenne Globale ({latestRecord.year}) :</span>
-            <HelpTooltip
-              title="Moyenne Mondiale"
-              content="Moyenne spatiale pondérée par le cosinus de la latitude sur l'ensemble de la surface terrestre et océanique."
-            />
+      <ChartCard
+        title="Anomalies de température par bande latitudinale (1950–2024)"
+        subtitle="Référence climatologique 1951–1980 (0,00 °C) · Copernicus ERA5 & NASA GISS"
+        controls={
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-[#78847D] dark:text-[#98A59E] font-medium mr-1">
+              Bandes affichées :
+            </span>
+            {bands.map((band) => {
+              const active = selectedBands[band.id];
+              return (
+                <button
+                  key={band.id}
+                  type="button"
+                  onClick={() => toggleBand(band.id)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#FFFFFF] dark:bg-[#25302B] text-[#26352F] dark:text-[#EDF1EE] border-[#CEDCD3] dark:border-[#3A4A42] font-medium shadow-xs'
+                      : 'bg-transparent text-[#78847D] dark:text-[#98A59E] border-[#E7EBE6] dark:border-[#28322D] hover:text-[#26352F] dark:hover:text-[#EDF1EE]'
+                  }`}
+                >
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ backgroundColor: band.color, opacity: active ? 1 : 0.4 }}
+                    aria-hidden="true"
+                  />
+                  <span>{band.label}</span>
+                </button>
+              );
+            })}
           </div>
-          <div className="flex items-baseline gap-2 mt-1">
-            <span className="text-2xl font-bold font-mono text-amber-300">+{latestRecord.global.toFixed(2)}</span>
-            <span className="text-xs font-mono text-slate-400">°C</span>
-          </div>
-          <span className="text-[10px] text-slate-400 font-mono block mt-1">
-            Terre + Océan mondial
-          </span>
-        </div>
-
-        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
-          <span className="text-[11px] font-mono text-slate-400 block">Facteur d'Amplification Arctique :</span>
-          <div className="flex items-baseline gap-2 mt-1">
-            <span className="text-2xl font-bold font-mono text-cyan-300">{latestRecord.amplificationFactor.toFixed(1)}×</span>
-            <span className="text-xs font-mono text-slate-400">plus rapide</span>
-          </div>
-          <span className="text-[10px] text-cyan-400 font-mono block mt-1">
-            Ratio (ΔT Arctique / ΔT Global)
-          </span>
-        </div>
-
-        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
-          <span className="text-[11px] font-mono text-slate-400 block">Ceinture Tropicale (24°N–24°S) :</span>
-          <div className="flex items-baseline gap-2 mt-1">
-            <span className="text-2xl font-bold font-mono text-emerald-400">+{latestRecord.tropics.toFixed(2)}</span>
-            <span className="text-xs font-mono text-slate-400">°C</span>
-          </div>
-          <span className="text-[10px] text-slate-400 font-mono block mt-1">
-            Forte inertie des océans chauds
-          </span>
-        </div>
-      </div>
-
-      {/* Latitudinal Band Selector Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-900/60 border border-slate-800 p-3.5 rounded-xl">
-        <span className="text-xs font-mono text-slate-300 flex items-center gap-1.5">
-          <Layers className="w-4 h-4 text-violet-400" />
-          Activer / Désactiver les zones latitudinales :
-        </span>
-        <div className="flex flex-wrap gap-2 text-xs">
-          {[
-            { id: 'arctic', label: 'Arctique (90°N–64°N)', color: '#f43f5e', border: 'border-rose-500/50' },
-            { id: 'northMid', label: 'Tempéré Nord (64°N–24°N)', color: '#fb923c', border: 'border-orange-500/50' },
-            { id: 'tropics', label: 'Tropiques (24°N–24°S)', color: '#10b981', border: 'border-emerald-500/50' },
-            { id: 'southMid', label: 'Tempéré Sud (24°S–64°S)', color: '#06b6d4', border: 'border-cyan-500/50' },
-            { id: 'antarctic', label: 'Antarctique (64°S–90°S)', color: '#8b5cf6', border: 'border-purple-500/50' },
-            { id: 'global', label: 'Moyenne Globale', color: '#facc15', border: 'border-yellow-500/50' },
-          ].map((band) => (
-            <button
-              key={band.id}
-              onClick={() => toggleBand(band.id)}
-              className={`px-3 py-1.5 rounded-lg border font-mono transition cursor-pointer flex items-center gap-1.5 ${
-                selectedBands[band.id]
-                  ? `bg-slate-800 text-white ${band.border} shadow-sm`
-                  : 'bg-slate-950/50 text-slate-500 border-slate-800 hover:text-slate-300'
-              }`}
+        }
+        footer={
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <span className="font-mono text-[11px] tabular-nums">
+              Dernière obs. : <strong className="text-[#26352F] dark:text-[#EDF1EE]">{latestRecord.year}</strong> · Grille 0,25° × 0,25° pondérée cos(latitude)
+            </span>
+            <a
+              href="https://cds.climate.copernicus.eu/cdsapp#!/dataset/reanalysis-era5-single-levels-monthly-means"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[#365C4A] dark:text-[#8CAE96] hover:underline font-medium"
             >
-              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: band.color }} />
-              {band.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Main Chart */}
-      <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h3 className="text-base font-bold text-white flex items-center gap-2">
-              Évolution comparée des anomalies de température par bande de latitude (1950–2024)
-            </h3>
-            <p className="text-xs text-slate-400 font-mono">
-              Référence climatologique standard 1951-1980 (0,00°C) · Réanalyses Copernicus ERA5 & GISTEMP
-            </p>
+              <span>Copernicus ERA5 / ECMWF</span>
+              <ExternalLink className="w-3 h-3" aria-hidden="true" />
+            </a>
           </div>
-        </div>
-
-        <div className="h-80 sm:h-96 w-full pt-4">
+        }
+      >
+        <div className="h-[340px] sm:h-[400px] w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={ZONAL_ANNUAL_DATA} margin={{ top: 10, right: 20, left: 0, bottom: 20 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.5} />
-              <XAxis dataKey="year" stroke="#94a3b8" tick={{ fontSize: 11, fill: '#94a3b8' }} />
-              <YAxis stroke="#94a3b8" tick={{ fontSize: 11, fill: '#94a3b8' }} unit=" °C" domain={[-0.6, 4.2]} />
-              <Tooltip
-                contentStyle={{ backgroundColor: '#020617', borderColor: '#334155', borderRadius: '0.75rem', fontSize: '12px' }}
-                formatter={(val: any, name?: any) => [`${val > 0 ? '+' : ''}${val} °C`, name]}
+            <ComposedChart data={ZONAL_ANNUAL_DATA} margin={{ top: 10, right: 16, left: 0, bottom: 10 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke={palette.grid} />
+              <XAxis
+                dataKey="year"
+                stroke={palette.axis}
+                tick={{ fontSize: 11, fill: palette.tick, fontFamily: 'var(--font-mono)' }}
               />
-              <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '12px' }} />
-              <ReferenceLine y={0} stroke="#64748b" strokeDasharray="3 3" />
+              <YAxis
+                stroke={palette.axis}
+                tick={{ fontSize: 11, fill: palette.tick, fontFamily: 'var(--font-mono)' }}
+                unit=" °C"
+                domain={[-0.6, 4.2]}
+                width={64}
+              />
+              <Tooltip
+                contentStyle={{
+                  backgroundColor: palette.tooltipBg,
+                  borderColor: palette.tooltipBorder,
+                  borderRadius: '0.75rem',
+                  boxShadow: '0 8px 24px rgba(38, 53, 47, 0.1)',
+                  color: palette.tooltipText,
+                  fontSize: '12px',
+                }}
+                labelStyle={{
+                  color: palette.tooltipMuted,
+                  fontFamily: 'var(--font-mono)',
+                  marginBottom: '4px',
+                }}
+                formatter={(val: any, name?: any) => [
+                  `${Number(val) > 0 ? '+' : ''}${Number(val).toFixed(2)} °C`,
+                  String(name ?? ''),
+                ]}
+              />
+              <Legend
+                verticalAlign="top"
+                height={34}
+                wrapperStyle={{ fontSize: '12px' }}
+                formatter={(v) => <span className="text-[#526059] dark:text-[#B8C4BD]">{v}</span>}
+              />
+              <ReferenceLine y={0} stroke={palette.zeroLine} strokeDasharray="4 4" />
 
-              {selectedBands.arctic && (
-                <Line
-                  type="monotone"
-                  dataKey="arctic"
-                  name="Arctique (90°N–64°N)"
-                  stroke="#f43f5e"
-                  strokeWidth={3}
-                  dot={{ r: 2, fill: '#f43f5e' }}
-                  activeDot={{ r: 6 }}
-                />
-              )}
-
-              {selectedBands.northMid && (
-                <Line
-                  type="monotone"
-                  dataKey="northMid"
-                  name="Tempéré Nord (64°N–24°N)"
-                  stroke="#fb923c"
-                  strokeWidth={2}
-                  dot={{ r: 1.5, fill: '#fb923c' }}
-                />
-              )}
-
-              {selectedBands.tropics && (
-                <Line
-                  type="monotone"
-                  dataKey="tropics"
-                  name="Tropiques (24°N–24°S)"
-                  stroke="#10b981"
-                  strokeWidth={2}
-                  dot={{ r: 1.5, fill: '#10b981' }}
-                />
-              )}
-
-              {selectedBands.southMid && (
-                <Line
-                  type="monotone"
-                  dataKey="southMid"
-                  name="Tempéré Sud (24°S–64°S)"
-                  stroke="#06b6d4"
-                  strokeWidth={2}
-                  dot={{ r: 1.5, fill: '#06b6d4' }}
-                />
-              )}
-
-              {selectedBands.antarctic && (
-                <Line
-                  type="monotone"
-                  dataKey="antarctic"
-                  name="Antarctique (64°S–90°S)"
-                  stroke="#8b5cf6"
-                  strokeWidth={2}
-                  dot={{ r: 1.5, fill: '#8b5cf6' }}
-                />
-              )}
-
-              {selectedBands.global && (
-                <Line
-                  type="monotone"
-                  dataKey="global"
-                  name="Moyenne Mondiale"
-                  stroke="#facc15"
-                  strokeWidth={2.5}
-                  strokeDasharray="4 4"
-                  dot={{ r: 2, fill: '#facc15' }}
-                />
+              {bands.map(
+                (band) =>
+                  selectedBands[band.id] && (
+                    <Line
+                      key={band.id}
+                      type="monotone"
+                      dataKey={band.id}
+                      name={band.label}
+                      stroke={band.color}
+                      strokeWidth={band.width}
+                      strokeDasharray={band.dashed ? '5 4' : undefined}
+                      dot={false}
+                      isAnimationActive={false}
+                    />
+                  )
               )}
             </ComposedChart>
           </ResponsiveContainer>
         </div>
+      </ChartCard>
 
-        {/* Provenance & Scientific Traceability Strip */}
-        <div className="mt-4 pt-3.5 border-t border-slate-800/80 space-y-2.5">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs text-slate-300">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-              <div className="flex items-center gap-1.5">
-                <span className="text-slate-400">Source :</span>
-                <a
-                  href="https://cds.climate.copernicus.eu/cdsapp#!/dataset/reanalysis-era5-single-levels-monthly-means"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-violet-400 hover:text-violet-300 inline-flex items-center gap-1 font-medium underline decoration-violet-500/40 hover:decoration-violet-400"
-                >
-                  <span>Copernicus ERA5 / ECMWF</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              </div>
+      <ContextualBanner
+        screenId="zonal_era5"
+        title="Amplification polaire et distribution latitudinale"
+        summary="Les réanalyses ERA5 et les séries NASA GISS mettent en évidence une asymétrie thermique marquée entre l'Arctique et les tropiques."
+        sourceOrg="Copernicus ECMWF (ERA5) & NASA GISS"
+        methodologyNote="Moyennes zonales pondérées par le cosinus de la latitude sur cinq bandes géographiques par rapport à la référence 1951–1980."
+        keyTakeaway="La fonte estivale de la banquise réduit l'albédo polaire et amplifie le réchauffement arctique de 3 à 4 fois par rapport à la moyenne globale."
+        defaultOpen={false}
+      />
 
-              <span className="text-slate-600 hidden sm:inline">|</span>
-
-              <div className="flex items-center gap-1.5 text-slate-300 font-mono text-[11px]">
-                <Calendar className="w-3 h-3 text-slate-400" />
-                <span>Dernière obs. : <strong>2024</strong></span>
-              </div>
-
-              <span className="text-slate-600 hidden sm:inline">|</span>
-
-              <div className="flex items-center gap-1.5 text-slate-400 font-mono text-[11px]">
-                <span>Date extraction : <strong>Octobre 2026</strong></span>
-              </div>
+      <CollapsiblePanel
+        title="Les trois mécanismes physiques de l’amplification arctique"
+        subtitle="Rétroaction glace-albédo, gradient vertical (lapse-rate) et transport méridien"
+        icon={<Flame className="w-4 h-4" />}
+        defaultOpen={false}
+      >
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 text-xs text-[#526059] dark:text-[#B8C4BD] leading-relaxed">
+          <div className="bg-[#F7F8F5] dark:bg-[#171E1B] border border-[#E7EBE6] dark:border-[#28322D] rounded-xl p-4 space-y-1.5">
+            <div className="font-medium text-[#365C4A] dark:text-[#8CAE96]">
+              1. Rétroaction glace-albédo
             </div>
-
-            <div className="flex items-center gap-2 self-start lg:self-auto">
-              <StatusBadge status={arctic.status} lastUpdated="Octobre 2026" />
-            </div>
-          </div>
-
-          <div className="bg-slate-950/60 rounded-lg p-2.5 border border-slate-800/80 text-[11px] text-slate-400 flex items-start gap-2">
-            <Calculator className="w-3.5 h-3.5 text-violet-400 flex-shrink-0 mt-0.5" />
-            <div className="leading-relaxed">
-              <strong className="text-slate-300">Méthode de calcul (Série dérivée) : </strong>
-              Moyennes zonales annuelles calculées par intégration spatiale avec pondération cosinus de la latitude sur grille 0,25° × 0,25°. L'anomalie est normalisée par rapport à la climatologie de référence 1951–1980.
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Physics Breakdown: Why is the Arctic warming 3 to 4x faster? */}
-      <div className="bg-gradient-to-br from-slate-900 via-slate-900 to-rose-950/30 border border-slate-800 rounded-2xl p-6 space-y-6">
-        <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-950/80 border border-rose-700/50 text-rose-300 text-xs font-mono mb-2">
-            <Flame className="w-3.5 h-3.5" />
-            <span>Mécanismes Biophysiques Fondamentaux</span>
-          </div>
-          <h3 className="text-lg font-bold text-white">
-            Pourquoi le pôle Nord se réchauffe-t-il 3 à 4 fois plus vite que l'équateur ?
-          </h3>
-          <p className="text-xs text-slate-300 leading-relaxed max-w-3xl mt-1">
-            L'amplification polaire résulte de la conjonction de trois rétroactions positives indépendantes bien documentées dans les bilans radiatifs et de transfert d'énergie.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-          <div className="bg-slate-950/70 p-4 rounded-xl border border-slate-800/80 space-y-2">
-            <div className="flex items-center gap-2 text-cyan-400 font-bold font-mono">
-              <span className="w-6 h-6 rounded-lg bg-cyan-950 flex items-center justify-center border border-cyan-800 text-xs">1</span>
-              Rétroaction Glace-Albédo
-            </div>
-            <p className="text-slate-400 leading-relaxed">
-              La disparition de la banquise d'été et la fonte précoce du manteau neigeux continental remplacent des surfaces hautement réflectives (albédo ~0,70) par des eaux libres sombres (albédo ~0,06) qui emmagasinent la chaleur solaire jusqu'à l'automne.
+            <p>
+              Le recul de la banquise d’été et du manteau neigeux remplace des surfaces très réflectives (α ≈ 0,70) par un océan ouvert sombre (α ≈ 0,06) qui stocke la chaleur solaire jusqu’à l’automne.
             </p>
           </div>
-
-          <div className="bg-slate-950/70 p-4 rounded-xl border border-slate-800/80 space-y-2">
-            <div className="flex items-center gap-2 text-amber-400 font-bold font-mono">
-              <span className="w-6 h-6 rounded-lg bg-amber-950 flex items-center justify-center border border-amber-800 text-xs">2</span>
-              Rétroaction du Gradient Vertical (Lapse-Rate)
+          <div className="bg-[#F7F8F5] dark:bg-[#171E1B] border border-[#E7EBE6] dark:border-[#28322D] rounded-xl p-4 space-y-1.5">
+            <div className="font-medium text-[#8F6420] dark:text-[#DFB468]">
+              2. Gradient vertical (Lapse-Rate)
             </div>
-            <p className="text-slate-400 leading-relaxed">
-              Aux tropiques, la convection profonde distribue la chaleur sur toute la hauteur de la troposphère jusqu'à 15 km. En Arctique, l'inversion thermique emprisonne l'air froid au sol et confine tout le réchauffement dans une couche limite superficielle mince (inférieure à 1 km), démultipliant la hausse de température mesurée au sol.
+            <p>
+              En Arctique, l’inversion thermique confine l’excédent de chaleur dans une fine couche limite inférieure à 1 km, contrairement aux tropiques où la convection le répartit sur toute la troposphère.
             </p>
           </div>
-
-          <div className="bg-slate-950/70 p-4 rounded-xl border border-slate-800/80 space-y-2">
-            <div className="flex items-center gap-2 text-rose-400 font-bold font-mono">
-              <span className="w-6 h-6 rounded-lg bg-rose-950 flex items-center justify-center border border-rose-800 text-xs">3</span>
-              Transport Méridien de Chaleur & Vapeur
+          <div className="bg-[#F7F8F5] dark:bg-[#171E1B] border border-[#E7EBE6] dark:border-[#28322D] rounded-xl p-4 space-y-1.5">
+            <div className="font-medium text-[#A65339] dark:text-[#DC896E]">
+              3. Transport méridien de chaleur
             </div>
-            <p className="text-slate-400 leading-relaxed">
-              L'atmosphère plus chaude contient plus de vapeur d'eau (+7% par °C selon Clausius-Clapeyron). Les rivières atmosphériques et ondulations du courant-jet (jet stream) transportent des flux massifs de chaleur et d'humidité des moyennes latitudes vers le bassin arctique.
+            <p>
+              Une atmosphère plus chaude transporte davantage d’humidité (+7 % par °C selon Clausius-Clapeyron) des moyennes latitudes vers le bassin arctique via les rivières atmosphériques.
             </p>
           </div>
         </div>
-      </div>
+      </CollapsiblePanel>
     </div>
   );
 };

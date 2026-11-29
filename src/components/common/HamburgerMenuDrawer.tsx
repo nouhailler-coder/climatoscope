@@ -1,43 +1,21 @@
-import React, { useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X,
-  Activity,
-  Sun,
-  Flame,
-  Thermometer,
-  Radio,
-  Waves,
-  Globe,
-  Mountain,
-  Scale,
-  BookOpen,
-  HelpCircle,
-  Compass,
-  Cloud,
   Settings,
-  Download,
+  Sun,
   Moon,
+  Download,
   ShieldCheck,
-  ExternalLink,
-  Layers,
-  ChevronRight,
+  ChevronDown,
+  Search,
+  Activity,
 } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
 import { NavTab } from './Header';
-import { ClimatoscopeLogo } from './ClimatoscopeLogo';
 import { useTheme } from '../../context/ThemeContext';
+import { ClimatoscopeLogo } from './ClimatoscopeLogo';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
-
-interface NavCategory {
-  title: string;
-  icon: React.ReactNode;
-  items: Array<{
-    id: NavTab;
-    label: string;
-    sublabel: string;
-    icon: React.ReactNode;
-    color: string;
-  }>;
-}
+import { NAV_CATEGORIES } from '../../data/navigation';
 
 interface HamburgerMenuDrawerProps {
   isOpen: boolean;
@@ -60,295 +38,224 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
 }) => {
   const { theme, toggleTheme } = useTheme();
   const { isInstalled } = usePWAInstall();
+  const [searchQuery, setSearchQuery] = useState('');
+  const [openCategories, setOpenCategories] = useState<Record<string, boolean>>(() => {
+    const initial: Record<string, boolean> = {};
+    NAV_CATEGORIES.forEach((cat) => {
+      initial[cat.id] = true;
+    });
+    return initial;
+  });
 
-  // Handle escape key
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isOpen) {
         onClose();
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
-
-  const categories: NavCategory[] = [
-    {
-      title: "Vue d'ensemble",
-      icon: <Activity className="w-4 h-4 text-cyan-400" />,
-      items: [
-        {
-          id: 'dashboard',
-          label: 'Observatoire Général',
-          sublabel: 'Tableau de bord multi-indicateurs',
-          icon: <Activity className="w-4 h-4" />,
-          color: 'text-cyan-400',
-        },
-      ],
-    },
-    {
-      title: 'Climat & Températures',
-      icon: <Thermometer className="w-4 h-4 text-rose-400" />,
-      items: [
-        {
-          id: 'temperature',
-          label: 'Température Globale',
-          sublabel: 'NASA GISS, NOAA NCEI, Berkeley Earth',
-          icon: <Thermometer className="w-4 h-4" />,
-          color: 'text-rose-400',
-        },
-        {
-          id: 'zonal',
-          label: 'Températures Zonales',
-          sublabel: 'Copernicus ERA5 & Amplification Arctique',
-          icon: <Globe className="w-4 h-4" />,
-          color: 'text-violet-400',
-        },
-      ],
-    },
-    {
-      title: 'Atmosphère & Gaz à Effet de Serre',
-      icon: <Flame className="w-4 h-4 text-emerald-400" />,
-      items: [
-        {
-          id: 'co2',
-          label: 'CO₂ & Gaz à Effet de Serre',
-          sublabel: 'Mauna Loa (CO₂), CH₄, N₂O & Indice AGGI',
-          icon: <Flame className="w-4 h-4" />,
-          color: 'text-emerald-400',
-        },
-        {
-          id: 'aerosols',
-          label: 'Aérosols & Émissions SO₂',
-          sublabel: 'Copernicus CAMS & Inventaire CEDS',
-          icon: <Cloud className="w-4 h-4" />,
-          color: 'text-sky-400',
-        },
-      ],
-    },
-    {
-      title: 'Soleil, Énergie & Rayonnement',
-      icon: <Sun className="w-4 h-4 text-amber-400" />,
-      items: [
-        {
-          id: 'solar',
-          label: 'Activité & Cycles Solaires',
-          sublabel: 'Irradiance TSI LISIRD & Taches SILSO',
-          icon: <Sun className="w-4 h-4" />,
-          color: 'text-amber-400',
-        },
-        {
-          id: 'ceres',
-          label: 'Bilan Énergétique CERES',
-          sublabel: 'Déséquilibre TOA (EEI), OLR & Albédo',
-          icon: <Globe className="w-4 h-4" />,
-          color: 'text-amber-300',
-        },
-        {
-          id: 'power',
-          label: 'NASA POWER (Insolation au Sol)',
-          sublabel: 'Rayonnement local & météo par coordonnées',
-          icon: <Radio className="w-4 h-4" />,
-          color: 'text-cyan-400',
-        },
-      ],
-    },
-    {
-      title: 'Océans, Cryosphère & Événements',
-      icon: <Waves className="w-4 h-4 text-blue-400" />,
-      items: [
-        {
-          id: 'ice',
-          label: 'Banquise Polaire (NSIDC)',
-          sublabel: 'Extrêmes Arctique (Sep) & Antarctique (Fév)',
-          icon: <Compass className="w-4 h-4" />,
-          color: 'text-cyan-300',
-        },
-        {
-          id: 'ocean',
-          label: 'Contenu Thermique Océanique',
-          sublabel: 'Flotteurs Argo 0-2000m & couche 0-700m',
-          icon: <Waves className="w-4 h-4" />,
-          color: 'text-blue-400',
-        },
-        {
-          id: 'volcano',
-          label: 'Éruptions Volcaniques (SAOD)',
-          sublabel: 'Aérosols stratosphériques NASA GISS',
-          icon: <Mountain className="w-4 h-4" />,
-          color: 'text-orange-400',
-        },
-      ],
-    },
-    {
-      title: "Outils d'Analyse & Corrélations",
-      icon: <Scale className="w-4 h-4 text-indigo-400" />,
-      items: [
-        {
-          id: 'comparator',
-          label: 'Comparateur Multi-Séries',
-          sublabel: 'Pearson r, R², normalisations & régressions',
-          icon: <Scale className="w-4 h-4" />,
-          color: 'text-indigo-400',
-        },
-      ],
-    },
-    {
-      title: 'Références & Documentation',
-      icon: <BookOpen className="w-4 h-4 text-slate-400" />,
-      items: [
-        {
-          id: 'guide',
-          label: 'Comment Lire les Graphiques ?',
-          sublabel: 'Comprendre anomalies, moyennes et tendances',
-          icon: <HelpCircle className="w-4 h-4" />,
-          color: 'text-slate-300',
-        },
-        {
-          id: 'sources',
-          label: 'Catalogue des Sources & APIs',
-          sublabel: 'URLs, formats, licences et méthodologies',
-          icon: <BookOpen className="w-4 h-4" />,
-          color: 'text-slate-300',
-        },
-      ],
-    },
-  ];
+  const toggleCategory = (id: string) => {
+    setOpenCategories((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   const handleItemClick = (tabId: NavTab) => {
     onSelectTab(tabId);
     onClose();
   };
 
+  const filteredCategories = NAV_CATEGORIES.map((cat) => {
+    if (!searchQuery.trim()) return cat;
+    const q = searchQuery.toLowerCase();
+    return {
+      ...cat,
+      items: cat.items.filter(
+        (item) =>
+          item.label.toLowerCase().includes(q) ||
+          item.subtitle.toLowerCase().includes(q) ||
+          item.institutions.toLowerCase().includes(q)
+      ),
+    };
+  }).filter((cat) => cat.items.length > 0);
+
   return (
-    <div
-      className="fixed inset-0 z-50 overflow-hidden bg-black/70 backdrop-blur-sm animate-fade-in"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Menu principal des fonctionnalités"
-    >
-      {/* Click outside backdrop */}
-      <div className="absolute inset-0" onClick={onClose} />
+    <AnimatePresence>
+      {isOpen && (
+        <div
+          className="fixed inset-0 z-50 overflow-hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu de navigation"
+        >
+          {/* Backdrop */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            className="absolute inset-0 bg-[#26352F]/40 dark:bg-black/70 backdrop-blur-xs"
+            onClick={onClose}
+          />
 
-      {/* Drawer Panel */}
-      <div className="absolute inset-y-0 left-0 max-w-full flex">
-        <div className="w-screen max-w-sm sm:max-w-md bg-slate-950 border-r border-slate-800 flex flex-col h-full shadow-2xl relative z-10">
-          {/* Drawer Header */}
-          <div className="p-4 sm:p-5 border-b border-slate-800 flex items-center justify-between bg-slate-900/60">
-            <ClimatoscopeLogo size="sm" />
-            <button
-              onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
-              aria-label="Fermer le menu"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-
-          {/* Categorized Navigation Body */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-6 custom-scrollbar text-xs">
-            {categories.map((category) => (
-              <div key={category.title} className="space-y-1.5">
-                <div className="flex items-center gap-1.5 px-2 text-[11px] font-mono uppercase tracking-wider text-slate-400 font-semibold">
-                  {category.icon}
-                  <span>{category.title}</span>
-                </div>
-
-                <div className="space-y-1">
-                  {category.items.map((item) => {
-                    const isActive = currentTab === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        onClick={() => handleItemClick(item.id)}
-                        className={`w-full flex items-center justify-between p-2.5 rounded-xl text-left transition cursor-pointer group ${
-                          isActive
-                            ? 'bg-cyan-950/70 border border-cyan-800/80 text-white shadow-sm'
-                            : 'hover:bg-slate-900/90 text-slate-300 border border-transparent'
-                        }`}
-                      >
-                        <div className="flex items-center gap-3">
-                          <div
-                            className={`p-1.5 rounded-lg ${
-                              isActive ? 'bg-cyan-900/80 text-cyan-300' : 'bg-slate-900 text-slate-400 group-hover:text-cyan-300'
-                            }`}
-                          >
-                            {item.icon}
-                          </div>
-                          <div>
-                            <div className={`font-medium ${isActive ? 'text-cyan-300 font-semibold' : 'text-slate-200'}`}>
-                              {item.label}
-                            </div>
-                            <div className="text-[10.5px] text-slate-400 font-mono">
-                              {item.sublabel}
-                            </div>
-                          </div>
-                        </div>
-
-                        <ChevronRight
-                          className={`w-4 h-4 transition-transform ${
-                            isActive ? 'text-cyan-400 translate-x-0.5' : 'text-slate-600 group-hover:text-slate-400'
-                          }`}
-                        />
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Drawer Footer Actions */}
-          <div className="p-4 border-t border-slate-800 bg-slate-900/80 space-y-2">
-            <div className="grid grid-cols-2 gap-2">
+          {/* Drawer Panel */}
+          <motion.div
+            initial={{ x: '-100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '-100%' }}
+            transition={{ duration: 0.2, ease: 'easeOut' }}
+            className="absolute inset-y-0 left-0 w-full max-w-sm bg-[#F7F8F5] dark:bg-[#111614] border-r border-[#E7EBE6] dark:border-[#2B3530] flex flex-col h-full shadow-2xl"
+          >
+            {/* Header */}
+            <div className="px-5 py-4 border-b border-[#E7EBE6] dark:border-[#2B3530] bg-[#FFFFFF] dark:bg-[#181F1C] flex items-center justify-between">
+              <ClimatoscopeLogo size="sm" />
               <button
+                type="button"
+                onClick={onClose}
+                className="w-10 h-10 inline-flex items-center justify-center rounded-xl text-[#78847D] hover:text-[#26352F] dark:text-[#98A59E] dark:hover:text-[#EDF1EE] hover:bg-[#F0F3EF] dark:hover:bg-[#232D29] transition-colors cursor-pointer"
+                aria-label="Fermer le menu"
+              >
+                <X className="w-5 h-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* Search */}
+            <div className="px-4 pt-4 pb-2">
+              <div className="relative">
+                <Search className="w-4 h-4 text-[#78847D] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Filtrer les modules…"
+                  className="w-full pl-9 pr-3 py-2.5 text-sm rounded-xl bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] text-[#26352F] dark:text-[#EDF1EE] placeholder-[#78847D] focus:outline-none focus:border-[#365C4A]"
+                />
+              </div>
+            </div>
+
+            {/* Navigation Body */}
+            <div className="flex-1 overflow-y-auto px-4 py-3 space-y-4 custom-scrollbar">
+              {/* Root Dashboard Item */}
+              <button
+                type="button"
+                onClick={() => handleItemClick('dashboard')}
+                className={`w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors cursor-pointer border ${
+                  currentTab === 'dashboard'
+                    ? 'bg-[#EAF2EE] dark:bg-[#1D2E25] border-[#CEDCD3] dark:border-[#2E4639] text-[#365C4A] dark:text-[#8CAE96] font-medium'
+                    : 'bg-[#FFFFFF] dark:bg-[#1D2522] border-[#E7EBE6] dark:border-[#2B3530] text-[#26352F] dark:text-[#EDF1EE] hover:border-[#789681]'
+                }`}
+              >
+                <Activity className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <div>
+                  <div className="text-sm font-medium">Observatoire (Accueil)</div>
+                  <div className="text-xs text-[#78847D] dark:text-[#98A59E]">
+                    Synthèse et indicateurs essentiels
+                  </div>
+                </div>
+              </button>
+
+              {/* Collapsible Categories */}
+              {filteredCategories.map((category) => {
+                const expanded = searchQuery.trim() ? true : !!openCategories[category.id];
+                return (
+                  <div key={category.id} className="space-y-1.5">
+                    <button
+                      type="button"
+                      onClick={() => toggleCategory(category.id)}
+                      aria-expanded={expanded}
+                      className="w-full min-h-[36px] flex items-center justify-between px-2 py-1 text-xs font-medium uppercase tracking-wider text-[#78847D] dark:text-[#98A59E] hover:text-[#26352F] dark:hover:text-[#EDF1EE] cursor-pointer"
+                    >
+                      <span>{category.title}</span>
+                      <ChevronDown
+                        className={`w-4 h-4 transition-transform duration-150 ${expanded ? 'rotate-180' : ''}`}
+                        aria-hidden="true"
+                      />
+                    </button>
+
+                    {expanded && (
+                      <div className="space-y-1">
+                        {category.items.map((item) => {
+                          const isActive = currentTab === item.id;
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => handleItemClick(item.id)}
+                              className={`w-full min-h-[44px] flex flex-col justify-center px-3.5 py-2.5 rounded-xl text-left transition-colors cursor-pointer ${
+                                isActive
+                                  ? 'bg-[#EAF2EE] dark:bg-[#1D2E25] text-[#365C4A] dark:text-[#8CAE96] font-medium'
+                                  : 'hover:bg-[#FFFFFF] dark:hover:bg-[#1D2522] text-[#26352F] dark:text-[#EDF1EE]'
+                              }`}
+                            >
+                              <div className="text-sm font-medium">{item.label}</div>
+                              <div className="text-xs text-[#78847D] dark:text-[#98A59E] truncate">
+                                {item.institutions}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Footer Actions */}
+            <div className="p-4 border-t border-[#E7EBE6] dark:border-[#2B3530] bg-[#FFFFFF] dark:bg-[#181F1C] grid grid-cols-2 gap-2">
+              <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onOpenSettings();
                 }}
-                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition cursor-pointer"
+                className="min-h-[44px] flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-[#F0F3EF] dark:bg-[#1D2522] hover:bg-[#E7EBE6] dark:hover:bg-[#25302B] text-[#26352F] dark:text-[#EDF1EE] text-xs font-medium transition-colors cursor-pointer"
               >
-                <Settings className="w-3.5 h-3.5 text-cyan-400" />
+                <Settings className="w-4 h-4 text-[#365C4A] dark:text-[#8CAE96]" aria-hidden="true" />
                 <span>Paramètres</span>
               </button>
 
               <button
+                type="button"
                 onClick={toggleTheme}
-                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition cursor-pointer"
+                className="min-h-[44px] flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-[#F0F3EF] dark:bg-[#1D2522] hover:bg-[#E7EBE6] dark:hover:bg-[#25302B] text-[#26352F] dark:text-[#EDF1EE] text-xs font-medium transition-colors cursor-pointer"
               >
-                {theme === 'dark' ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-indigo-400" />}
-                <span>{theme === 'dark' ? 'Mode Clair' : 'Mode Sombre'}</span>
+                {theme === 'dark' ? (
+                  <Sun className="w-4 h-4 text-[#D6A552]" aria-hidden="true" />
+                ) : (
+                  <Moon className="w-4 h-4 text-[#365C4A]" aria-hidden="true" />
+                )}
+                <span>{theme === 'dark' ? 'Thème clair' : 'Thème sombre'}</span>
               </button>
-            </div>
 
-            <div className="grid grid-cols-2 gap-2">
               <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onOpenInstall();
                 }}
-                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-cyan-950/80 hover:bg-cyan-900 text-cyan-300 text-xs font-medium border border-cyan-800/80 transition cursor-pointer"
+                className="min-h-[44px] flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-[#365C4A] hover:bg-[#2B4B3C] dark:bg-[#6FA186] dark:text-[#111614] text-white text-xs font-medium transition-colors cursor-pointer"
               >
-                <Download className="w-3.5 h-3.5" />
-                <span>{isInstalled ? 'App installée' : 'Installer l\'app'}</span>
+                <Download className="w-4 h-4" aria-hidden="true" />
+                <span>{isInstalled ? 'App installée' : 'Installer l’app'}</span>
               </button>
 
               <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onOpenLegal();
                 }}
-                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition cursor-pointer"
+                className="min-h-[44px] flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-[#F0F3EF] dark:bg-[#1D2522] hover:bg-[#E7EBE6] dark:hover:bg-[#25302B] text-[#26352F] dark:text-[#EDF1EE] text-xs font-medium transition-colors cursor-pointer"
               >
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                <ShieldCheck className="w-4 h-4 text-[#365C4A] dark:text-[#8CAE96]" aria-hidden="true" />
                 <span>Mentions</span>
               </button>
             </div>
-          </div>
+          </motion.div>
         </div>
-      </div>
-    </div>
+      )}
+    </AnimatePresence>
   );
 };

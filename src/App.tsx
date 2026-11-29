@@ -3,7 +3,8 @@
  * Observatoire scientifique des mesures climatiques ouvertes
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { MotionConfig, AnimatePresence, motion } from 'motion/react';
 import { Header, NavTab } from './components/common/Header';
 import { Footer } from './components/common/Footer';
 import { OfflineIndicator } from './components/common/OfflineIndicator';
@@ -35,72 +36,91 @@ export function ClimatOSCOPEApp() {
   const [isLegalOpen, setIsLegalOpen] = useState(false);
   const [isInstallOpen, setIsInstallOpen] = useState(false);
 
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [currentTab]);
+
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-cyan-500/30 selection:text-cyan-200 transition-colors duration-200">
-      {/* Header with Navigation & Controls */}
-      <Header
-        currentTab={currentTab}
-        onSelectTab={setCurrentTab}
-        onOpenHamburger={() => setIsHamburgerOpen(true)}
-        onOpenSettings={() => setIsSettingsOpen(true)}
-        onOpenInstall={() => setIsInstallOpen(true)}
-      />
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen bg-[#F7F8F5] dark:bg-[#111614] text-[#26352F] dark:text-[#EDF1EE] flex flex-col font-sans transition-colors duration-200">
+        {/* Header Navigation & Controls */}
+        <Header
+          currentTab={currentTab}
+          onSelectTab={setCurrentTab}
+          onOpenHamburger={() => setIsHamburgerOpen(true)}
+          onOpenSettings={() => setIsSettingsOpen(true)}
+          onOpenInstall={() => setIsInstallOpen(true)}
+        />
 
-      {/* Main View Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-6 pb-12">
-        {currentTab === 'dashboard' && <DashboardPage onNavigate={setCurrentTab} />}
-        {currentTab === 'solar' && <SolarPage />}
-        {currentTab === 'co2' && <Co2Page />}
-        {currentTab === 'temperature' && <TemperaturePage />}
-        {currentTab === 'zonal' && <ZonalPage />}
-        {currentTab === 'ice' && <SeaIcePage />}
-        {currentTab === 'ocean' && <ArgoPage />}
-        {currentTab === 'ceres' && <CeresPage />}
-        {currentTab === 'volcano' && <VolcanoPage />}
-        {currentTab === 'aerosols' && <AerosolsPage />}
-        {currentTab === 'power' && <NasaPowerPage />}
-        {currentTab === 'comparator' && <ComparatorPage />}
-        {currentTab === 'sources' && <SourcesPage />}
-        {currentTab === 'guide' && <HowToReadPage />}
-      </main>
+        {/* Main Content Viewport */}
+        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-8 pb-16">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={currentTab}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.16, ease: 'easeOut' }}
+            >
+              {currentTab === 'dashboard' && <DashboardPage onNavigate={setCurrentTab} />}
+              {currentTab === 'solar' && <SolarPage />}
+              {currentTab === 'co2' && <Co2Page />}
+              {currentTab === 'temperature' && <TemperaturePage />}
+              {currentTab === 'zonal' && <ZonalPage />}
+              {currentTab === 'ice' && <SeaIcePage />}
+              {currentTab === 'ocean' && <ArgoPage />}
+              {currentTab === 'ceres' && <CeresPage />}
+              {currentTab === 'volcano' && <VolcanoPage />}
+              {currentTab === 'aerosols' && <AerosolsPage />}
+              {currentTab === 'power' && <NasaPowerPage />}
+              {currentTab === 'comparator' && <ComparatorPage />}
+              {currentTab === 'sources' && <SourcesPage />}
+              {currentTab === 'guide' && <HowToReadPage />}
+            </motion.div>
+          </AnimatePresence>
+        </main>
 
-      {/* Floating Offline Status Toast */}
-      <OfflineIndicator />
+        {/* Floating Offline Status */}
+        <OfflineIndicator />
 
-      {/* Institutional Provenance Footer */}
-      <Footer />
+        {/* Editorial Footer */}
+        <Footer
+          onNavigate={setCurrentTab}
+          onOpenLegal={() => setIsLegalOpen(true)}
+        />
 
-      {/* Categorized Hamburger Navigation Drawer */}
-      <HamburgerMenuDrawer
-        isOpen={isHamburgerOpen}
-        onClose={() => setIsHamburgerOpen(false)}
-        currentTab={currentTab}
-        onSelectTab={setCurrentTab}
-        onOpenSettings={() => setIsSettingsOpen(true)}
-        onOpenLegal={() => setIsLegalOpen(true)}
-        onOpenInstall={() => setIsInstallOpen(true)}
-      />
+        {/* Mobile / Full Drawer */}
+        <HamburgerMenuDrawer
+          isOpen={isHamburgerOpen}
+          onClose={() => setIsHamburgerOpen(false)}
+          currentTab={currentTab}
+          onSelectTab={setCurrentTab}
+          onOpenSettings={() => setIsSettingsOpen(true)}
+          onOpenLegal={() => setIsLegalOpen(true)}
+          onOpenInstall={() => setIsInstallOpen(true)}
+        />
 
-      {/* System Settings & Background Update Modal */}
-      <SystemSettingsModal
-        isOpen={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
-        onOpenLegal={() => setIsLegalOpen(true)}
-        onOpenInstallModal={() => setIsInstallOpen(true)}
-      />
+        {/* System Settings & Background Update Modal */}
+        <SystemSettingsModal
+          isOpen={isSettingsOpen}
+          onClose={() => setIsSettingsOpen(false)}
+          onOpenLegal={() => setIsLegalOpen(true)}
+          onOpenInstallModal={() => setIsInstallOpen(true)}
+        />
 
-      {/* Legal Mentions & Onboarding Disclaimer Modal */}
-      <LegalOnboardingModal
-        forceOpen={isLegalOpen}
-        onClose={() => setIsLegalOpen(false)}
-      />
+        {/* Legal Mentions & Onboarding Disclaimer Modal */}
+        <LegalOnboardingModal
+          forceOpen={isLegalOpen}
+          onClose={() => setIsLegalOpen(false)}
+        />
 
-      {/* PWA In-App Install Step-by-Step Modal */}
-      <PWAInstallModal
-        isOpen={isInstallOpen}
-        onClose={() => setIsInstallOpen(false)}
-      />
-    </div>
+        {/* PWA Install Instructions Modal */}
+        <PWAInstallModal
+          isOpen={isInstallOpen}
+          onClose={() => setIsInstallOpen(false)}
+        />
+      </div>
+    </MotionConfig>
   );
 }
 

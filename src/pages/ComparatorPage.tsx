@@ -1,13 +1,17 @@
 import React, { useState } from 'react';
+import { Download, Layers, ScatterChart as ScatterIcon } from 'lucide-react';
 import { ComparisonChart, SeriesConfig } from '../components/charts/ComparisonChart';
 import { ScatterPlotChart } from '../components/charts/ScatterPlotChart';
+import { ContextualBanner } from '../components/common/ContextualBanner';
+import { PageHeader, CollapsiblePanel } from '../components/ui';
 import { useDataset } from '../hooks/useDataset';
 import { exportMultiSeriesToCSV } from '../utils/export';
-import { Scale, Info, Layers, Sliders, Download, ScatterChart as ScatterIcon } from 'lucide-react';
-import { ContextualBanner } from '../components/common/ContextualBanner';
-import { HelpTooltip } from '../components/common/HelpTooltip';
+import { useTheme } from '../context/ThemeContext';
+import { getDomainColor } from '../styles/themeTokens';
 
 export const ComparatorPage: React.FC = () => {
+  const { theme } = useTheme();
+
   const tsi = useDataset('solar-tsi-lisird');
   const co2 = useDataset('co2-noaa-mauna-loa');
   const ch4 = useDataset('ghg-ch4-noaa');
@@ -23,7 +27,6 @@ export const ComparatorPage: React.FC = () => {
   const aerosols = useDataset('aerosols-cams-total-aod');
   const power = useDataset('nasa-power-radiation');
 
-  // Series selection states
   const [enabledMap, setEnabledMap] = useState<Record<string, boolean>>({
     'solar-tsi-lisird': true,
     'co2-noaa-mauna-loa': true,
@@ -50,14 +53,13 @@ export const ComparatorPage: React.FC = () => {
     }));
   };
 
-  // Compile series configs
   const seriesConfigs: SeriesConfig[] = [
     {
       id: 'solar-tsi-lisird',
       metadata: tsi.dataset?.metadata || {
         id: 'solar-tsi-lisird',
         name: 'Irradiance Solaire Totale (TSI)',
-        shortName: '☀️ Soleil (TSI)',
+        shortName: 'Soleil (TSI)',
         organization: 'NASA / LASP',
         source: 'LISIRD',
         sourceUrl: '',
@@ -72,7 +74,7 @@ export const ComparatorPage: React.FC = () => {
         description: '',
       },
       data: tsi.dataset?.data || [],
-      color: '#f59e0b', // amber
+      color: getDomainColor('solar', theme),
       enabled: !!enabledMap['solar-tsi-lisird'],
     },
     {
@@ -80,7 +82,7 @@ export const ComparatorPage: React.FC = () => {
       metadata: co2.dataset?.metadata || {
         id: 'co2-noaa-mauna-loa',
         name: 'CO₂ Mauna Loa',
-        shortName: '🧪 CO₂ (Mauna Loa)',
+        shortName: 'CO₂ (Mauna Loa)',
         organization: 'NOAA GML',
         source: 'NOAA',
         sourceUrl: '',
@@ -95,7 +97,7 @@ export const ComparatorPage: React.FC = () => {
         description: '',
       },
       data: co2.dataset?.data || [],
-      color: '#10b981', // emerald
+      color: getDomainColor('gases', theme),
       enabled: !!enabledMap['co2-noaa-mauna-loa'],
     },
     {
@@ -103,7 +105,7 @@ export const ComparatorPage: React.FC = () => {
       metadata: ch4.dataset?.metadata || {
         id: 'ghg-ch4-noaa',
         name: 'Méthane Atmosphérique Global (CH₄)',
-        shortName: '⚡ Méthane (CH₄)',
+        shortName: 'Méthane (CH₄)',
         organization: 'NOAA GML',
         source: 'NOAA MBL',
         sourceUrl: '',
@@ -118,7 +120,7 @@ export const ComparatorPage: React.FC = () => {
         description: '',
       },
       data: ch4.dataset?.data || [],
-      color: '#f59e0b', // amber
+      color: theme === 'dark' ? '#C79B4B' : '#A67A2E',
       enabled: !!enabledMap['ghg-ch4-noaa'],
     },
     {
@@ -126,7 +128,7 @@ export const ComparatorPage: React.FC = () => {
       metadata: n2o.dataset?.metadata || {
         id: 'ghg-n2o-noaa',
         name: 'Protoxyde d’Azote (N₂O)',
-        shortName: '🌾 Protoxyde d’azote (N₂O)',
+        shortName: 'Protoxyde d’azote (N₂O)',
         organization: 'NOAA GML',
         source: 'NOAA HATS',
         sourceUrl: '',
@@ -141,7 +143,7 @@ export const ComparatorPage: React.FC = () => {
         description: '',
       },
       data: n2o.dataset?.data || [],
-      color: '#818cf8', // indigo
+      color: getDomainColor('biosphere', theme),
       enabled: !!enabledMap['ghg-n2o-noaa'],
     },
     {
@@ -149,7 +151,7 @@ export const ComparatorPage: React.FC = () => {
       metadata: aggi.dataset?.metadata || {
         id: 'ghg-aggi-noaa',
         name: 'Indice Forçage Cumulé (AGGI)',
-        shortName: '📊 Indice AGGI NOAA',
+        shortName: 'Indice AGGI NOAA',
         organization: 'NOAA GML',
         source: 'NOAA AGGI',
         sourceUrl: '',
@@ -164,7 +166,7 @@ export const ComparatorPage: React.FC = () => {
         description: '',
       },
       data: aggi.dataset?.data || [],
-      color: '#fb7185', // rose-400
+      color: theme === 'dark' ? '#D67B61' : '#AE563D',
       enabled: !!enabledMap['ghg-aggi-noaa'],
     },
     {
@@ -172,7 +174,7 @@ export const ComparatorPage: React.FC = () => {
       metadata: temp.dataset?.metadata || {
         id: 'temp-nasa-gistemp',
         name: 'Anomalie Température GISTEMP',
-        shortName: '🌡️ Température (NASA)',
+        shortName: 'Température (NASA)',
         organization: 'NASA GISS',
         source: 'GISTEMP v4',
         sourceUrl: '',
@@ -187,7 +189,7 @@ export const ComparatorPage: React.FC = () => {
         description: '',
       },
       data: temp.dataset?.data || [],
-      color: '#f43f5e', // rose
+      color: getDomainColor('temperature', theme),
       enabled: !!enabledMap['temp-nasa-gistemp'],
     },
     {
@@ -195,7 +197,7 @@ export const ComparatorPage: React.FC = () => {
       metadata: ocean.dataset?.metadata || {
         id: 'ocean-ohc-argo-2000m',
         name: 'Contenu Thermique Océans (0-2000m)',
-        shortName: '🌊 Océans (OHC)',
+        shortName: 'Océans (OHC)',
         organization: 'Argo / NOAA',
         source: 'NOAA NCEI',
         sourceUrl: '',
@@ -210,7 +212,7 @@ export const ComparatorPage: React.FC = () => {
         description: '',
       },
       data: ocean.dataset?.data || [],
-      color: '#3b82f6', // blue
+      color: getDomainColor('ocean', theme),
       enabled: !!enabledMap['ocean-ohc-argo-2000m'],
     },
     {
@@ -218,7 +220,7 @@ export const ComparatorPage: React.FC = () => {
       metadata: ceres.dataset?.metadata || {
         id: 'energy-ceres-net-toa',
         name: 'Bilan Énergétique Net (EEI)',
-        shortName: '🌍 CERES Bilan Net',
+        shortName: 'CERES Bilan Net',
         organization: 'NASA Langley',
         source: 'CERES EBAF',
         sourceUrl: '',
@@ -233,7 +235,7 @@ export const ComparatorPage: React.FC = () => {
         description: '',
       },
       data: ceres.dataset?.data || [],
-      color: '#eab308', // amber
+      color: theme === 'dark' ? '#8CAE96' : '#4E7A5F',
       enabled: !!enabledMap['energy-ceres-net-toa'],
     },
     {
@@ -241,7 +243,7 @@ export const ComparatorPage: React.FC = () => {
       metadata: volcano.dataset?.metadata || {
         id: 'volcano-saod-giss',
         name: 'Aérosols Stratosphériques (SAOD)',
-        shortName: '🌋 Volcans (SAOD)',
+        shortName: 'Volcans (SAOD)',
         organization: 'NASA GISS',
         source: 'NASA GISS',
         sourceUrl: '',
@@ -256,7 +258,7 @@ export const ComparatorPage: React.FC = () => {
         description: '',
       },
       data: volcano.dataset?.data || [],
-      color: '#f97316', // orange
+      color: getDomainColor('volcano', theme),
       enabled: !!enabledMap['volcano-saod-giss'],
     },
     {
@@ -264,7 +266,7 @@ export const ComparatorPage: React.FC = () => {
       metadata: zonal.dataset?.metadata || {
         id: 'zonal-temp-arctic-era5',
         name: 'Arctique (90°N–64°N) ERA5 / GISS',
-        shortName: '🌎 Arctique ERA5',
+        shortName: 'Arctique ERA5',
         organization: 'Copernicus / GISS',
         source: 'ERA5 / GISS',
         sourceUrl: '',
@@ -279,7 +281,7 @@ export const ComparatorPage: React.FC = () => {
         description: '',
       },
       data: zonal.dataset?.data || [],
-      color: '#a855f7', // purple
+      color: theme === 'dark' ? '#C08A74' : '#9E5D46',
       enabled: !!enabledMap['zonal-temp-arctic-era5'],
     },
     {
@@ -287,7 +289,7 @@ export const ComparatorPage: React.FC = () => {
       metadata: ice.dataset?.metadata || {
         id: 'seaice-arctic-september-nsidc',
         name: 'Banquise Arctique (Septembre)',
-        shortName: '🧊 Banquise Arctique',
+        shortName: 'Banquise Arctique',
         organization: 'NSIDC / NASA',
         source: 'NSIDC v3',
         sourceUrl: '',
@@ -302,7 +304,7 @@ export const ComparatorPage: React.FC = () => {
         description: '',
       },
       data: ice.dataset?.data || [],
-      color: '#06b6d4', // cyan
+      color: getDomainColor('ice', theme),
       enabled: !!enabledMap['seaice-arctic-september-nsidc'],
     },
     {
@@ -310,7 +312,7 @@ export const ComparatorPage: React.FC = () => {
       metadata: antarcticIce.dataset?.metadata || {
         id: 'seaice-antarctic-february-nsidc',
         name: 'Banquise Antarctique (Février)',
-        shortName: '🧊 Banquise Antarctique',
+        shortName: 'Banquise Antarctique',
         organization: 'NSIDC / NASA',
         source: 'NSIDC v3',
         sourceUrl: '',
@@ -325,7 +327,7 @@ export const ComparatorPage: React.FC = () => {
         description: '',
       },
       data: antarcticIce.dataset?.data || [],
-      color: '#818cf8', // indigo
+      color: theme === 'dark' ? '#709CB2' : '#4E7C94',
       enabled: !!enabledMap['seaice-antarctic-february-nsidc'],
     },
     {
@@ -333,7 +335,7 @@ export const ComparatorPage: React.FC = () => {
       metadata: aerosols.dataset?.metadata || {
         id: 'aerosols-cams-total-aod',
         name: 'Aérosols Troposphériques (AOD)',
-        shortName: '☁️ Aérosols (AOD)',
+        shortName: 'Aérosols (AOD)',
         organization: 'Copernicus CAMS',
         source: 'CAMS EAC4',
         sourceUrl: '',
@@ -348,7 +350,7 @@ export const ComparatorPage: React.FC = () => {
         description: '',
       },
       data: aerosols.dataset?.data || [],
-      color: '#38bdf8', // sky
+      color: getDomainColor('aerosols', theme),
       enabled: !!enabledMap['aerosols-cams-total-aod'],
     },
     {
@@ -356,7 +358,7 @@ export const ComparatorPage: React.FC = () => {
       metadata: power.dataset?.metadata || {
         id: 'nasa-power-radiation',
         name: 'Rayonnement Sol (NASA POWER)',
-        shortName: '☀️ Rayonnement Sol',
+        shortName: 'Rayonnement Sol',
         organization: 'NASA Langley',
         source: 'NASA POWER',
         sourceUrl: '',
@@ -371,7 +373,7 @@ export const ComparatorPage: React.FC = () => {
         description: '',
       },
       data: power.dataset?.data || [],
-      color: '#06b6d4', // cyan
+      color: getDomainColor('neutral', theme),
       enabled: !!enabledMap['nasa-power-radiation'],
     },
   ];
@@ -388,103 +390,93 @@ export const ComparatorPage: React.FC = () => {
 
   return (
     <div className="space-y-8">
-      {/* Title & Overview */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-800">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-indigo-950/60 border border-indigo-700/40 text-indigo-400">
-              <Scale className="w-6 h-6" />
-            </div>
-            <div>
-              <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-                Écran Comparateur — Multi-Séries Synchronisées
-              </h2>
-              <p className="text-xs text-slate-400 font-mono">
-                Superposition objective, normalisation mathématique et corrélation statistique
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {activeSeries.length >= 2 && (
+      <PageHeader
+        category="Outils & Données"
+        title="Comparateur multi-séries"
+        description="Superposez jusqu’à 14 variables climatiques synchronisées, normalisez leurs unités (Z-score ou Indice 100) et examinez la corrélation de Pearson."
+        helpTitle="Normalisation statistique"
+        helpContent="Le Z-score recentre chaque série autour de sa moyenne (écart en nombre d'écarts-types) pour comparer sans biais d'échelle des grandeurs hétérogènes (°C, ppm, W/m², ZJ)."
+        actions={
+          <>
+            {activeSeries.length >= 2 && (
+              <button
+                type="button"
+                onClick={() => setShowScatter(!showScatter)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
+                  showScatter
+                    ? 'bg-[#EAF2EE] dark:bg-[#1C2D24] border-[#CEDCD3] dark:border-[#2E4639] text-[#365C4A] dark:text-[#8CAE96]'
+                    : 'bg-[#FFFFFF] dark:bg-[#1D2522] border-[#E7EBE6] dark:border-[#2B3530] text-[#526059] dark:text-[#98A59E]'
+                }`}
+              >
+                <ScatterIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Nuage de dispersion</span>
+              </button>
+            )}
             <button
-              onClick={() => setShowScatter(!showScatter)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-mono transition cursor-pointer ${
-                showScatter
-                  ? 'bg-purple-950/80 border-purple-600 text-purple-300'
-                  : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
-              }`}
+              type="button"
+              onClick={handleExportCSV}
+              disabled={activeSeries.length === 0}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F0F3EF] dark:bg-[#1D2522] hover:bg-[#E7EBE6] dark:hover:bg-[#25302B] border border-[#E7EBE6] dark:border-[#2B3530] text-xs font-medium text-[#26352F] dark:text-[#EDF1EE] transition-colors cursor-pointer disabled:opacity-40"
             >
-              <ScatterIcon className="w-3.5 h-3.5" />
-              <span>Nuage de dispersion</span>
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Exporter CSV</span>
             </button>
-          )}
-
-          <button
-            onClick={handleExportCSV}
-            disabled={activeSeries.length === 0}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-mono text-slate-200 transition cursor-pointer"
-            title="Exporter les séries synchronisées sélectionnées"
-          >
-            <Download className="w-3.5 h-3.5 text-cyan-400" />
-            <span>Exporter CSV</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Contextual Onboarding Banner */}
-      <ContextualBanner
-        screenId="comparator"
-        title="Comparateur Multi-Séries & Analyse Bivariée"
-        summary="Superposez jusqu'à 14 variables physiques sur une même échelle temporelle pour tester visuellement et statistiquement leurs relations."
-        sourceOrg="Ensemble des agences scientifiques (NASA, NOAA, SILSO, NSIDC, ECMWF)"
-        methodologyNote="Normalisation mathématique en Z-score (centré-réduit) ou Indice 100 pour éliminer les disparités d'unités."
-        keyTakeaway="Rappel fondamental : Une forte corrélation statistique (Pearson r proche de 1) est une condition nécessaire mais JAMAIS suffisante pour conclure à un lien de causalité."
-        defaultOpen={true}
+          </>
+        }
       />
 
-      {/* Explanatory Context */}
-      <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-4 text-xs text-slate-300 leading-relaxed flex items-start gap-3">
-        <Info className="w-4 h-4 text-indigo-400 flex-shrink-0 mt-0.5" />
-        <div>
-          <strong className="text-white">Comment comparer des grandeurs physiques différentes ?</strong>
-          <br />
-          L’irradiance solaire s’exprime en <code className="text-amber-300 font-mono">W/m²</code>, la concentration de CO₂ en <code className="text-emerald-300 font-mono">ppm</code>, la température en <code className="text-rose-300 font-mono">°C</code> et le contenu thermique des océans en <code className="text-blue-300 font-mono">ZJ</code>.
-          Pour les analyser sur un axe commun sans biais d'échelle, sélectionnez le <strong>Z-score</strong> (centré-réduit : nombre d'écarts-types par rapport à la moyenne) ou l'<strong>Indice 100</strong> (base 100 au point de départ).
-        </div>
-      </div>
-
-      {/* Synchronized Comparison Chart */}
       <ComparisonChart seriesConfigs={seriesConfigs} onToggleSeries={toggleSeries} />
 
-      {/* Optional Bivariate Scatter Plot between first two active series */}
       {showScatter && activeSeries.length >= 2 && (
         <ScatterPlotChart
-          seriesA={{ metadata: activeSeries[0].metadata, data: activeSeries[0].data, color: activeSeries[0].color }}
-          seriesB={{ metadata: activeSeries[1].metadata, data: activeSeries[1].data, color: activeSeries[1].color }}
+          seriesA={{
+            metadata: activeSeries[0].metadata,
+            data: activeSeries[0].data,
+            color: activeSeries[0].color,
+          }}
+          seriesB={{
+            metadata: activeSeries[1].metadata,
+            data: activeSeries[1].data,
+            color: activeSeries[1].color,
+          }}
           periodCutoff="1950"
         />
       )}
 
-      {/* Methodological Guidance */}
-      <div className="bg-slate-900/40 border border-slate-800/80 rounded-xl p-5 text-xs text-slate-400 space-y-3">
-        <h4 className="text-slate-200 font-semibold font-mono uppercase tracking-wider flex items-center gap-2">
-          <Layers className="w-4 h-4 text-cyan-400" />
-          Clés d'interprétation des divergences historiques :
-        </h4>
-        <ul className="list-disc list-inside space-y-1.5 leading-relaxed">
-          <li>
-            <strong className="text-slate-300">De 1880 à 1960 :</strong> L'irradiance solaire (TSI) et la température globale présentent toutes deux une légère hausse conjointe, suggérant une contribution solaire non négligeable au réchauffement du début du 20e siècle.
-          </li>
-          <li>
-            <strong className="text-slate-300">Depuis 1960–1980 (Le grand découplage) :</strong> L'activité solaire mesurée par satellites diminue légèrement d'un cycle à l'autre (TSI en plateau ou légère baisse séculaire), tandis que la concentration de CO₂, l'anomalie de température et le contenu thermique des océans (OHC) augmentent de façon continue et accélérée.
-          </li>
-          <li>
-            <strong className="text-slate-300">Rappel physique :</strong> Deux séries fortement corrélées (ex: CO₂ et OHC, |r| &gt; 0.98) nécessitent la validation d'un mécanisme physique de transfert radiatif pour passer de la corrélation statistique à la causalité établie.
-          </li>
-        </ul>
-      </div>
+      <ContextualBanner
+        screenId="comparator"
+        title="Comparateur multi-séries & analyse bivariée"
+        summary="Superposez jusqu'à 14 variables physiques sur une même échelle temporelle pour tester visuellement et statistiquement leurs évolutions conjointes."
+        sourceOrg="NASA, NOAA, SILSO, NSIDC, ECMWF, Berkeley Earth"
+        methodologyNote="Normalisation mathématique en Z-score (centré-réduit) ou Indice 100 sur la période commune."
+        keyTakeaway="Rappel fondamental : une forte corrélation statistique (Pearson r proche de 1) est une condition nécessaire mais jamais suffisante pour établir une causalité physique."
+        defaultOpen={false}
+      />
+
+      <CollapsiblePanel
+        title="Comment comparer des grandeurs hétérogènes et interpréter les divergences"
+        subtitle="Z-score, Indice 100 et lecture historique (1880–1960 vs post-1960)"
+        icon={<Layers className="w-4 h-4" />}
+        defaultOpen={false}
+      >
+        <div className="space-y-3 pt-2 text-xs sm:text-sm text-[#526059] dark:text-[#B8C4BD] leading-relaxed">
+          <p>
+            L’irradiance solaire s’exprime en <code className="font-mono">W/m²</code>, le CO₂ en{' '}
+            <code className="font-mono">ppm</code>, la température en <code className="font-mono">°C</code> et la chaleur océanique en <code className="font-mono">ZJ</code>. Le mode <strong>Z-score</strong> ou <strong>Indice 100</strong> permet de les projeter sur un axe commun sans biais d’échelle.
+          </p>
+          <ul className="list-disc list-inside space-y-1.5">
+            <li>
+              <strong className="text-[#26352F] dark:text-[#EDF1EE]">1880 à 1960 :</strong> l’irradiance solaire (TSI) et la température globale présentent une hausse conjointe modérée.
+            </li>
+            <li>
+              <strong className="text-[#26352F] dark:text-[#EDF1EE]">Depuis 1960–1980 :</strong> l’activité solaire reste stable ou légèrement décroissante tandis que le CO₂, la température et l’OHC progressent continûment.
+            </li>
+            <li>
+              <strong className="text-[#26352F] dark:text-[#EDF1EE]">Corrélation vs causalité :</strong> le passage à la causalité exige un mécanisme physique vérifié (transfert radiatif et bilan énergétique).
+            </li>
+          </ul>
+        </div>
+      </CollapsiblePanel>
     </div>
   );
 };

@@ -1,10 +1,3 @@
-/**
- * ClimatOSCOPE — Module Aérosols Troposphériques & Qualité de l'Air (CAMS / AERONET)
- * Épaisseur optique des aérosols (AOD 550nm), spéciation chimique et forçage radiatif.
- * Distingue rigoureusement les aérosols stratosphériques (volcans) des aérosols troposphériques.
- * Effet Twomey & Paradoxe de la dépollution (IMO 2020).
- */
-
 import React, { useMemo, useState } from 'react';
 import {
   ResponsiveContainer,
@@ -16,54 +9,51 @@ import {
   Tooltip,
   CartesianGrid,
   Legend,
-  ReferenceLine,
   Area,
-  BarChart,
   Bar,
 } from 'recharts';
+import { Download, ExternalLink, Info, Zap, SlidersHorizontal } from 'lucide-react';
 import { QualityBadge } from '../components/common/QualityBadge';
 import { StatusBadge } from '../components/common/StatusBadge';
 import { ContextualBanner } from '../components/common/ContextualBanner';
-import { HelpTooltip } from '../components/common/HelpTooltip';
+import {
+  PageHeader,
+  MetricCard,
+  ChartCard,
+  CollapsiblePanel,
+} from '../components/ui';
 import { useDataset } from '../hooks/useDataset';
 import { AEROSOLS_ANNUAL_DATA } from '../data/baseline/aerosols-cams-aeronet';
 import { exportToCsv, exportToJson } from '../utils/export';
-import {
-  Download,
-  Info,
-  Cloud,
-  Layers,
-  Sparkles,
-  Zap,
-  TrendingDown,
-  Sun,
-  ShieldCheck,
-  AlertTriangle,
-  ExternalLink,
-  Calculator,
-  Calendar,
-} from 'lucide-react';
+import { useTheme } from '../context/ThemeContext';
+import { getChartPalette, getDomainColor } from '../styles/themeTokens';
 
-type AerosolGraphView = 'total-aod' | 'speciation' | 'forcing-so2' | 'paradox';
+type AerosolGraphView = 'total-aod' | 'speciation' | 'forcing-so2';
 
 export const AerosolsPage: React.FC = () => {
+  const { theme } = useTheme();
+  const palette = getChartPalette(theme);
+  const aerosolColor = getDomainColor('aerosols', theme);
+  const solarColor = getDomainColor('solar', theme);
+  const bioColor = getDomainColor('biosphere', theme);
+  const tempColor = getDomainColor('temperature', theme);
+  const oceanColor = getDomainColor('ocean', theme);
+
   const [view, setView] = useState<AerosolGraphView>('speciation');
-  const [reductionPercent, setReductionPercent] = useState<number>(50); // % de réduction des sulfates
+  const [reductionPercent, setReductionPercent] = useState<number>(50);
 
   const aod = useDataset('aerosols-cams-total-aod');
 
   const latest = AEROSOLS_ANNUAL_DATA[AEROSOLS_ANNUAL_DATA.length - 1];
-  const peakSo2Year = AEROSOLS_ANNUAL_DATA.reduce((max, r) => (r.so2EmissionsMt > max.so2EmissionsMt ? r : max), AEROSOLS_ANNUAL_DATA[0]);
+  const peakSo2Year = AEROSOLS_ANNUAL_DATA.reduce(
+    (max, r) => (r.so2EmissionsMt > max.so2EmissionsMt ? r : max),
+    AEROSOLS_ANNUAL_DATA[0]
+  );
 
-  // Unmasking warming calculation
-  // Total net forcing of anthropogenic aerosols is around -1.1 W/m² (masquant ~0.35°C à 0.45°C de réchauffement)
-  // Formule simplifiée : ΔT_démasqué = (Forçage masqué éliminé) * Climat_Sensibilité_Transitoire
   const unmaskingCalc = useMemo(() => {
-    const baselineMaskingForcing = 1.05; // W/m² de forçage négatif masquant
-    const unmaskedForcing = (baselineMaskingForcing * (reductionPercent / 100)); // W/m²
-    // Sensibilité climatique transitoire (TCR ~ 0.45 à 0.55 °C par W/m²)
+    const baselineMaskingForcing = 1.05;
+    const unmaskedForcing = baselineMaskingForcing * (reductionPercent / 100);
     const unmaskedTempRise = Number((unmaskedForcing * 0.48).toFixed(2));
-
     return {
       unmaskedForcing: Number(unmaskedForcing.toFixed(2)),
       unmaskedTempRise,
@@ -82,238 +72,231 @@ export const AerosolsPage: React.FC = () => {
       Emissions_SO2_Mt: r.so2EmissionsMt,
       Forcage_Net_Wm2: r.netForcingWm2,
     }));
+    const stamp = new Date().toISOString().slice(0, 10);
     if (format === 'csv') {
-      exportToCsv(exportData, `climatoscpe-aerosols-cams-${new Date().toISOString().slice(0, 10)}.csv`);
+      exportToCsv(exportData, `climatoscope-aerosols-cams-${stamp}.csv`);
     } else {
-      exportToJson(exportData, `climatoscpe-aerosols-cams-${new Date().toISOString().slice(0, 10)}.json`);
+      exportToJson(exportData, `climatoscope-aerosols-cams-${stamp}.json`);
     }
   };
 
   return (
     <div className="space-y-8">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-800">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-sky-950/60 border border-sky-700/40 text-sky-400">
-              <Cloud className="w-6 h-6" />
+      <PageHeader
+        category="Forçages Radiatifs"
+        title="Aérosols troposphériques & Qualité de l’air"
+        description="Épaisseur optique des aérosols à 550 nm (Copernicus CAMS & AERONET), spéciation chimique, effet parasol (Twomey) et démasquage lié à la dépollution."
+        helpTitle="Aérosols et effet parasol"
+        helpContent="Les particules fines (sulfates, poussières, matière organique) réfléchissent la lumière solaire et augmentent la réflectance des nuages, masquant une fraction de l'effet de serre."
+        actions={
+          <>
+            <StatusBadge
+              status={aod.status}
+              onRefresh={aod.refresh}
+              lastObservationDate={String(latest.year)}
+              retrievedAt={aod.dataset?.metadata.retrievedAt}
+            />
+            <QualityBadge report={aod.qualityReport} />
+            <div className="inline-flex rounded-xl bg-[#F0F3EF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => handleExport('csv')}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[#526059] dark:text-[#B8C4BD] hover:text-[#26352F] dark:hover:text-[#EDF1EE] hover:bg-[#FFFFFF] dark:hover:bg-[#25302B] transition-colors cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>CSV</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleExport('json')}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[#526059] dark:text-[#B8C4BD] hover:text-[#26352F] dark:hover:text-[#EDF1EE] hover:bg-[#FFFFFF] dark:hover:bg-[#25302B] transition-colors cursor-pointer"
+              >
+                <span>JSON</span>
+              </button>
             </div>
-            <div>
-              <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-                <span>Module ☁️ Aérosols Troposphériques & Qualité de l'Air</span>
-                <HelpTooltip
-                  title="Aérosols & Effet Parasol"
-                  content="Les particules en suspension (sulfates, suies, poussières) réfléchissent le rayonnement solaire (effet direct) et modifient la réflectance des nuages (effet indirect Twomey), masquant une part substantielle de l'effet de serre."
-                />
-              </h2>
-              <p className="text-xs text-slate-400 font-mono">
-                Copernicus CAMS & AERONET (2000–2024) · Spéciation chimique & Effet "Parasol" (Twomey)
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <StatusBadge status={aod.status} onRefresh={aod.refresh} />
-          <QualityBadge report={aod.qualityReport} />
-          <div className="inline-flex rounded-lg bg-slate-900 border border-slate-800 p-0.5">
-            <button
-              onClick={() => handleExport('csv')}
-              className="flex items-center gap-1.5 px-2.5 py-1 text-xs text-slate-300 hover:text-white hover:bg-slate-800 rounded-md transition cursor-pointer"
-              title="Exporter les données aérosols en CSV"
-            >
-              <Download className="w-3.5 h-3.5" /> CSV
-            </button>
-            <button
-              onClick={() => handleExport('json')}
-              className="flex items-center gap-1.5 px-2.5 py-1 text-xs text-slate-300 hover:text-white hover:bg-slate-800 rounded-md transition cursor-pointer"
-              title="Exporter les données aérosols en JSON"
-            >
-              JSON
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Contextual Onboarding Banner */}
-      <ContextualBanner
-        screenId="aerosols_cams"
-        title="Aérosols troposphériques, spéciation chimique & Paradoxe de la dépollution"
-        summary="Les aérosols anthropiques (notamment les sulfates issus de la combustion du charbon et du fioul lourd) ont exercé un puissant effet refroidissant masquant une fraction du réchauffement causé par les gaz à effet de serre."
-        sourceOrg="Copernicus CAMS & Réseau mondial de photomètres AERONET"
-        methodologyNote="Épaisseur optique des aérosols (AOD) à 550 nm décomposée par espèce (sulfates, carbone suie, matière organique, poussières minérales, sel marin). Forçage radiatif net estimé à environ -1.1 W/m²."
-        keyTakeaway="Le paradoxe de la dépollution (notamment la norme maritime OMI 2020 limitant le soufre des carburants à 0.5%) élimine le masque d'aérosols protecteur, provoquant un 'démasquage' thermique rapide du forçage de serre sous-jacent."
-        defaultOpen={true}
+          </>
+        }
       />
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
-          <span className="text-[11px] font-mono text-slate-400 block">Épaisseur Optique AOD ({latest.year}) :</span>
-          <div className="flex items-baseline gap-2 mt-1">
-            <span className="text-2xl font-bold font-mono text-sky-300">{latest.totalAod.toFixed(3)}</span>
-            <span className="text-xs font-mono text-slate-400">à 550 nm</span>
-          </div>
-          <span className="text-[10px] text-slate-400 font-mono block mt-1">
-            Moyenne planétaire troposphérique
-          </span>
-        </div>
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <MetricCard
+          label="Épaisseur optique AOD"
+          accent="ocean"
+          value={latest.totalAod.toFixed(3)}
+          unit="à 550 nm"
+          referenceDate={String(latest.year)}
+          sublabel="Moyenne planétaire troposphérique"
+        />
+        <MetricCard
+          label="Forçage radiatif net"
+          accent="glacier"
+          value={latest.netForcingWm2.toFixed(2)}
+          unit="W/m²"
+          sublabel="Effet refroidissant masquant ~1/3 des GES"
+        />
+        <MetricCard
+          label="Émissions mondiales de SO₂"
+          accent="ochre"
+          value={latest.so2EmissionsMt.toFixed(1)}
+          unit="Mt/an"
+          sublabel={`Pic : ${peakSo2Year.so2EmissionsMt} Mt (${peakSo2Year.year})`}
+        />
+        <MetricCard
+          label="Durée de vie troposphérique"
+          accent="neutral"
+          value="5 – 10"
+          unit="jours"
+          sublabel="Lessivés par les précipitations"
+        />
+      </section>
 
-        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
-          <span className="text-[11px] font-mono text-slate-400 block">Forçage Radiatif Net des Aérosols :</span>
-          <div className="flex items-baseline gap-2 mt-1">
-            <span className="text-2xl font-bold font-mono text-cyan-400">{latest.netForcingWm2.toFixed(2)}</span>
-            <span className="text-xs font-mono text-slate-400">W/m²</span>
+      <ChartCard
+        title={
+          view === 'speciation'
+            ? 'Composition et spéciation des aérosols troposphériques (1950–2024)'
+            : view === 'forcing-so2'
+            ? 'Forçage radiatif net des aérosols vs Émissions de SO₂'
+            : 'Épaisseur optique moyenne globale AOD à 550 nm'
+        }
+        subtitle="Réanalyses atmosphériques Copernicus CAMS (EAC4) & Inventaire CEDS"
+        controls={
+          <div className="inline-flex flex-wrap rounded-xl bg-[#FFFFFF] dark:bg-[#1D2522] p-1 border border-[#E7EBE6] dark:border-[#2B3530] gap-1 text-xs">
+            {[
+              { id: 'speciation' as AerosolGraphView, label: 'Spéciation chimique' },
+              { id: 'forcing-so2' as AerosolGraphView, label: 'Forçage net vs SO₂' },
+              { id: 'total-aod' as AerosolGraphView, label: 'AOD totale (550 nm)' },
+            ].map((mode) => (
+              <button
+                key={mode.id}
+                type="button"
+                onClick={() => setView(mode.id)}
+                className={`px-3 py-1.5 rounded-lg transition-colors font-medium cursor-pointer ${
+                  view === mode.id
+                    ? 'bg-[#365C4A] dark:bg-[#6FA186] text-white dark:text-[#111614]'
+                    : 'text-[#526059] dark:text-[#98A59E] hover:text-[#26352F] dark:hover:text-[#EDF1EE]'
+                }`}
+              >
+                {mode.label}
+              </button>
+            ))}
           </div>
-          <span className="text-[10px] text-cyan-300 font-mono block mt-1">
-            Effet refroidissant masquant ~⅓ des GES
-          </span>
-        </div>
-
-        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
-          <span className="text-[11px] font-mono text-slate-400 block">Émissions Mondiales de SO₂ :</span>
-          <div className="flex items-baseline gap-2 mt-1">
-            <span className="text-2xl font-bold font-mono text-amber-300">{latest.so2EmissionsMt.toFixed(1)}</span>
-            <span className="text-xs font-mono text-slate-400">Mt/an</span>
-          </div>
-          <span className="text-[10px] text-emerald-400 font-mono block mt-1">
-            -46% depuis le pic de 1980 ({peakSo2Year.so2EmissionsMt} Mt)
-          </span>
-        </div>
-
-        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
-          <span className="text-[11px] font-mono text-slate-400 block">Durée de vie Troposphérique :</span>
-          <div className="flex items-baseline gap-2 mt-1">
-            <span className="text-2xl font-bold font-mono text-rose-300">5 à 10 jours</span>
-          </div>
-          <span className="text-[10px] text-slate-400 font-mono block mt-1">
-            Lessivés par les précipitations (pluies)
-          </span>
-        </div>
-      </div>
-
-      {/* Crucial Pedagogical Differentiation Box: Troposphere vs Stratosphere */}
-      <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-5">
-        <h4 className="text-sm font-mono uppercase tracking-wider text-slate-200 mb-3 flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 text-amber-400" />
-          Distinction fondamentale : Aérosols Troposphériques vs Stratosphériques (Volcans)
-        </h4>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-slate-300 leading-relaxed">
-          <div className="bg-slate-950/70 p-4 rounded-xl border border-slate-800/80">
-            <div className="flex items-center gap-2 text-sky-400 font-bold mb-1.5 font-mono">
-              <span>☁️ Aérosols Troposphériques (Ce module)</span>
-            </div>
-            <ul className="space-y-1.5 text-slate-400 list-disc list-inside">
-              <li><strong>Altitude :</strong> 0 à 12 km (troposphère vivante).</li>
-              <li><strong>Origine :</strong> Activités humaines continues (centrales à charbon, navires, feux de forêt) + poussières désertiques et embruns marins.</li>
-              <li><strong>Durée de vie :</strong> <strong>5 à 10 jours</strong> seulement. Ils doivent être continuellement réémis.</li>
-              <li><strong>Action climatique :</strong> Effet refroidissant persistant (masque ~0,4°C de réchauffement).</li>
-            </ul>
-          </div>
-
-          <div className="bg-slate-950/70 p-4 rounded-xl border border-slate-800/80">
-            <div className="flex items-center gap-2 text-orange-400 font-bold mb-1.5 font-mono">
-              <span>🌋 Aérosols Stratosphériques (Module Volcans)</span>
-            </div>
-            <ul className="space-y-1.5 text-slate-400 list-disc list-inside">
-              <li><strong>Altitude :</strong> 15 à 35 km (stratosphère sèche au-dessus des nuages).</li>
-              <li><strong>Origine :</strong> Éruptions volcaniques pliniennes explosives injectant du SO₂ à haute altitude (Pinatubo, El Chichón).</li>
-              <li><strong>Durée de vie :</strong> <strong>1 à 3 ans</strong> (absence de pluie pour les lessiver).</li>
-              <li><strong>Action climatique :</strong> Choc de refroidissement brutal mais transitoire qui disparaît totalement.</li>
-            </ul>
-          </div>
-        </div>
-      </div>
-
-      {/* View Switcher */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-900/60 border border-slate-800 p-3 rounded-xl">
-        <span className="text-xs font-mono text-slate-300 flex items-center gap-1.5">
-          <Layers className="w-4 h-4 text-sky-400" />
-          Sélectionner le mode d'observation des aérosols :
-        </span>
-        <div className="inline-flex flex-wrap rounded-lg bg-slate-950 p-1 border border-slate-800 text-xs gap-1">
-          {[
-            { id: 'speciation' as AerosolGraphView, label: 'Spéciation Chimique (CAMS)' },
-            { id: 'forcing-so2' as AerosolGraphView, label: 'Forçage Net vs Émissions SO₂' },
-            { id: 'total-aod' as AerosolGraphView, label: 'AOD Troposphérique Totale' },
-          ].map((mode) => (
-            <button
-              key={mode.id}
-              onClick={() => setView(mode.id)}
-              className={`px-3 py-1.5 rounded-md transition font-medium cursor-pointer ${
-                view === mode.id
-                  ? 'bg-slate-800 text-sky-300 shadow-sm border border-slate-700/60'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
+        }
+        footer={
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <span className="font-mono text-[11px]">
+              ERF calculé selon GIEC AR6 Chap. 7 · Inventaire CEDS v2024_07_08
+            </span>
+            <a
+              href="https://atmosphere.copernicus.eu/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[#365C4A] dark:text-[#8CAE96] hover:underline font-medium"
             >
-              {mode.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Main Chart */}
-      <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h3 className="text-base font-bold text-white flex items-center gap-2">
-              {view === 'speciation' && 'Composition et spéciation des aérosols troposphériques (1950–2024)'}
-              {view === 'forcing-so2' && 'Forçage radiatif net des aérosols (W/m²) vs Émissions mondiales de SO₂ (Mt/an)'}
-              {view === 'total-aod' && 'Épaisseur optique moyenne globale AOD à 550 nm (CAMS EAC4 / AERONET)'}
-            </h3>
-            <p className="text-xs text-slate-400 font-mono">
-              Réanalyses atmosphériques Copernicus CAMS & Système mondial CEDS
-            </p>
+              <span>Copernicus Atmosphere CAMS</span>
+              <ExternalLink className="w-3 h-3" aria-hidden="true" />
+            </a>
           </div>
-        </div>
-
-        <div className="h-80 sm:h-96 w-full pt-4">
+        }
+      >
+        <div className="h-[340px] sm:h-[400px] w-full">
           {view === 'speciation' && (
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={AEROSOLS_ANNUAL_DATA} margin={{ top: 10, right: 20, left: 0, bottom: 20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.5} />
-                <XAxis dataKey="year" stroke="#94a3b8" tick={{ fontSize: 11, fill: '#94a3b8' }} />
-                <YAxis stroke="#94a3b8" tick={{ fontSize: 11, fill: '#94a3b8' }} domain={[0, 0.18]} unit=" AOD" />
-                <Tooltip
-                  contentStyle={{ backgroundColor: '#020617', borderColor: '#334155', borderRadius: '0.75rem', fontSize: '12px' }}
-                  formatter={(val: any, name?: any) => [`${val} AOD`, name]}
+              <AreaChart data={AEROSOLS_ANNUAL_DATA} margin={{ top: 10, right: 16, left: 0, bottom: 10 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={palette.grid} />
+                <XAxis
+                  dataKey="year"
+                  stroke={palette.axis}
+                  tick={{ fontSize: 11, fill: palette.tick, fontFamily: 'var(--font-mono)' }}
                 />
-                <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '12px' }} />
-                <Area type="monotone" dataKey="sulfate" stackId="1" name="Sulfates SO₄ (Industrie / Navires)" stroke="#38bdf8" fill="#0284c7" />
-                <Area type="monotone" dataKey="dust" stackId="1" name="Poussières Minérales (Déserts)" stroke="#fbbf24" fill="#d97706" />
-                <Area type="monotone" dataKey="organicMatter" stackId="1" name="Matière Organique (Feux / Biomasse)" stroke="#34d399" fill="#059669" />
-                <Area type="monotone" dataKey="blackCarbon" stackId="1" name="Carbone Suie (Combustion)" stroke="#f87171" fill="#dc2626" />
-                <Area type="monotone" dataKey="seaSalt" stackId="1" name="Embruns Marins (Sel)" stroke="#818cf8" fill="#4f46e5" />
+                <YAxis
+                  stroke={palette.axis}
+                  tick={{ fontSize: 11, fill: palette.tick, fontFamily: 'var(--font-mono)' }}
+                  domain={[0, 0.18]}
+                  unit=" AOD"
+                  width={68}
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: palette.tooltipBg,
+                    borderColor: palette.tooltipBorder,
+                    borderRadius: '0.75rem',
+                    color: palette.tooltipText,
+                    fontSize: '12px',
+                  }}
+                  formatter={(val: any, name?: any) => [`${val} AOD`, String(name ?? '')]}
+                />
+                <Legend
+                  verticalAlign="top"
+                  height={34}
+                  wrapperStyle={{ fontSize: '12px' }}
+                  formatter={(v) => <span className="text-[#526059] dark:text-[#B8C4BD]">{v}</span>}
+                />
+                <Area type="monotone" dataKey="sulfate" stackId="1" name="Sulfates SO₄" stroke={oceanColor} fill={oceanColor} fillOpacity={0.55} isAnimationActive={false} />
+                <Area type="monotone" dataKey="dust" stackId="1" name="Poussières minérales" stroke={solarColor} fill={solarColor} fillOpacity={0.55} isAnimationActive={false} />
+                <Area type="monotone" dataKey="organicMatter" stackId="1" name="Matière organique" stroke={bioColor} fill={bioColor} fillOpacity={0.55} isAnimationActive={false} />
+                <Area type="monotone" dataKey="blackCarbon" stackId="1" name="Carbone suie" stroke={tempColor} fill={tempColor} fillOpacity={0.55} isAnimationActive={false} />
+                <Area type="monotone" dataKey="seaSalt" stackId="1" name="Embruns marins" stroke={aerosolColor} fill={aerosolColor} fillOpacity={0.45} isAnimationActive={false} />
               </AreaChart>
             </ResponsiveContainer>
           )}
 
           {view === 'forcing-so2' && (
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={AEROSOLS_ANNUAL_DATA} margin={{ top: 10, right: 20, left: 0, bottom: 20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.5} />
-                <XAxis dataKey="year" stroke="#94a3b8" tick={{ fontSize: 11, fill: '#94a3b8' }} />
-                <YAxis yAxisId="left" stroke="#38bdf8" tick={{ fontSize: 11, fill: '#38bdf8' }} unit=" W/m²" domain={[-1.6, 0]} />
-                <YAxis yAxisId="right" orientation="right" stroke="#f59e0b" tick={{ fontSize: 11, fill: '#f59e0b' }} unit=" Mt" domain={[0, 150]} />
-                <Tooltip
-                  contentStyle={{ backgroundColor: '#020617', borderColor: '#334155', borderRadius: '0.75rem', fontSize: '12px' }}
+              <ComposedChart data={AEROSOLS_ANNUAL_DATA} margin={{ top: 10, right: 20, left: 0, bottom: 10 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={palette.grid} />
+                <XAxis
+                  dataKey="year"
+                  stroke={palette.axis}
+                  tick={{ fontSize: 11, fill: palette.tick, fontFamily: 'var(--font-mono)' }}
                 />
-                <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '12px' }} />
+                <YAxis
+                  yAxisId="left"
+                  stroke={oceanColor}
+                  tick={{ fontSize: 11, fill: oceanColor, fontFamily: 'var(--font-mono)' }}
+                  unit=" W/m²"
+                  domain={[-1.6, 0]}
+                  width={68}
+                />
+                <YAxis
+                  yAxisId="right"
+                  orientation="right"
+                  stroke={solarColor}
+                  tick={{ fontSize: 11, fill: solarColor, fontFamily: 'var(--font-mono)' }}
+                  unit=" Mt"
+                  domain={[0, 150]}
+                  width={56}
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: palette.tooltipBg,
+                    borderColor: palette.tooltipBorder,
+                    borderRadius: '0.75rem',
+                    color: palette.tooltipText,
+                    fontSize: '12px',
+                  }}
+                />
+                <Legend
+                  verticalAlign="top"
+                  height={34}
+                  wrapperStyle={{ fontSize: '12px' }}
+                  formatter={(v) => <span className="text-[#526059] dark:text-[#B8C4BD]">{v}</span>}
+                />
                 <Line
                   yAxisId="left"
                   type="monotone"
                   dataKey="netForcingWm2"
-                  name="Forçage Radiatif Net des Aérosols (W/m²)"
-                  stroke="#38bdf8"
-                  strokeWidth={2.5}
-                  dot={{ r: 2, fill: '#38bdf8' }}
+                  name="Forçage net aérosols (W/m²)"
+                  stroke={oceanColor}
+                  strokeWidth={2.2}
+                  dot={false}
+                  isAnimationActive={false}
                 />
                 <Bar
                   yAxisId="right"
                   dataKey="so2EmissionsMt"
-                  name="Émissions Mondiales de SO₂ (Mt/an)"
-                  fill="#f59e0b"
-                  opacity={0.4}
+                  name="Émissions mondiales SO₂ (Mt/an)"
+                  fill={solarColor}
+                  opacity={0.35}
                   radius={[3, 3, 0, 0]}
                 />
               </ComposedChart>
@@ -322,139 +305,149 @@ export const AerosolsPage: React.FC = () => {
 
           {view === 'total-aod' && (
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={AEROSOLS_ANNUAL_DATA} margin={{ top: 10, right: 20, left: 0, bottom: 20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.5} />
-                <XAxis dataKey="year" stroke="#94a3b8" tick={{ fontSize: 11, fill: '#94a3b8' }} />
-                <YAxis stroke="#94a3b8" tick={{ fontSize: 11, fill: '#94a3b8' }} domain={[0.1, 0.18]} unit=" AOD" />
-                <Tooltip
-                  contentStyle={{ backgroundColor: '#020617', borderColor: '#334155', borderRadius: '0.75rem', fontSize: '12px' }}
+              <ComposedChart data={AEROSOLS_ANNUAL_DATA} margin={{ top: 10, right: 16, left: 0, bottom: 10 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={palette.grid} />
+                <XAxis
+                  dataKey="year"
+                  stroke={palette.axis}
+                  tick={{ fontSize: 11, fill: palette.tick, fontFamily: 'var(--font-mono)' }}
                 />
-                <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '12px' }} />
+                <YAxis
+                  stroke={palette.axis}
+                  tick={{ fontSize: 11, fill: palette.tick, fontFamily: 'var(--font-mono)' }}
+                  domain={[0.1, 0.18]}
+                  unit=" AOD"
+                  width={68}
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: palette.tooltipBg,
+                    borderColor: palette.tooltipBorder,
+                    borderRadius: '0.75rem',
+                    color: palette.tooltipText,
+                    fontSize: '12px',
+                  }}
+                />
+                <Legend
+                  verticalAlign="top"
+                  height={34}
+                  wrapperStyle={{ fontSize: '12px' }}
+                  formatter={(v) => <span className="text-[#526059] dark:text-[#B8C4BD]">{v}</span>}
+                />
                 <Line
                   type="monotone"
                   dataKey="totalAod"
-                  name="AOD Troposphérique Totale (550nm)"
-                  stroke="#0ea5e9"
-                  strokeWidth={2.5}
-                  dot={{ r: 2.5, fill: '#0ea5e9' }}
+                  name="AOD troposphérique totale (550 nm)"
+                  stroke={aerosolColor}
+                  strokeWidth={2.2}
+                  dot={false}
+                  isAnimationActive={false}
                 />
               </ComposedChart>
             </ResponsiveContainer>
           )}
         </div>
+      </ChartCard>
 
-        {/* Provenance & Scientific Traceability Strip */}
-        <div className="mt-4 pt-3.5 border-t border-slate-800/80 space-y-2.5">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs text-slate-300">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-              <div className="flex items-center gap-1.5">
-                <span className="text-slate-400">Source :</span>
-                <a
-                  href="https://atmosphere.copernicus.eu/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-sky-400 hover:text-sky-300 inline-flex items-center gap-1 font-medium underline decoration-sky-500/40 hover:decoration-sky-400"
-                >
-                  <span>Copernicus Atmosphere CAMS (EAC4) & CEDS Global</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              </div>
+      <ContextualBanner
+        screenId="aerosols_cams"
+        title="Aérosols troposphériques & paradoxe de la dépollution"
+        summary="Les aérosols anthropiques exercent un forçage radiatif négatif (~-1,1 W/m²) qui masque partiellement le réchauffement causé par les gaz à effet de serre."
+        sourceOrg="Copernicus CAMS & Réseau mondial AERONET"
+        methodologyNote="Épaisseur optique à 550 nm décomposée par espèce chimique (sulfates, poussières, carbone suie, matière organique, sel marin)."
+        keyTakeaway="La réduction des émissions soufrées (ex. norme maritime OMI 2020) améliore la qualité de l'air tout en supprimant cet effet parasol, révélant le réchauffement sous-jacent."
+        defaultOpen={false}
+      />
 
-              <span className="text-slate-600 hidden sm:inline">|</span>
-
-              <div className="flex items-center gap-1.5 text-slate-300 font-mono text-[11px]">
-                <Calendar className="w-3 h-3 text-slate-400" />
-                <span>Dernière obs. : <strong>2024 (CAMS) / 2023 (CEDS)</strong></span>
-              </div>
-
-              <span className="text-slate-600 hidden sm:inline">|</span>
-
-              <div className="flex items-center gap-1.5 text-slate-400 font-mono text-[11px]">
-                <span>Date extraction : <strong>Octobre 2026</strong></span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 self-start lg:self-auto">
-              <StatusBadge status={aod.status} lastUpdated="Octobre 2026" />
-            </div>
-          </div>
-
-          <div className="bg-slate-950/60 rounded-lg p-2.5 border border-slate-800/80 text-[11px] text-slate-400 flex items-start gap-2">
-            <Calculator className="w-3.5 h-3.5 text-sky-400 flex-shrink-0 mt-0.5" />
-            <div className="leading-relaxed">
-              <strong className="text-slate-300">Méthode de calcul (Série dérivée) : </strong>
-              Épaisseur optique spectrale totale à 550 nm (AOD) réanalysée par assimilation satellitaire CAMS EAC4. Forçage radiatif effectif (ERF) calculé d'après les formulations radiatives du GIEC AR6 Chapitre 7 (Tableau 7.8). Émissions SO₂ issues de l'inventaire historique CEDS v2024_07_08.
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* The Clean Air Paradox Simulator */}
-      <div className="bg-gradient-to-br from-slate-900 via-slate-900 to-amber-950/40 border border-slate-800 rounded-2xl p-6 space-y-6">
-        <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-950/80 border border-amber-700/50 text-amber-300 text-xs font-mono mb-2">
-            <Zap className="w-3.5 h-3.5" />
-            <span>Simulateur Physique — Le Paradoxe de la Dépollution (The Clean Air Paradox)</span>
-          </div>
-          <h3 className="text-lg font-bold text-white">
-            Effet Parasol : Que se passe-t-il lorsque l'on dépollue l'atmosphère ?
-          </h3>
-          <p className="text-xs text-slate-300 leading-relaxed max-w-3xl mt-1">
-            Les aérosols de sulfate réfléchissent directement la lumière et rendent les nuages plus denses et plus brillants (<span className="text-cyan-300 font-mono">effet Twomey</span>).
-            En éliminant les émissions de soufre pour protéger la santé publique et les pluies acides, l'effet parasol disparaît et le réchauffement caché sous-jacent est instantanément « démasqué ».
+      <CollapsiblePanel
+        title="Simulateur physique — Le paradoxe de la dépollution (Clean Air Paradox)"
+        subtitle="Estimer le forçage et le réchauffement démasqués lors de l’élimination des sulfates"
+        icon={<Zap className="w-4 h-4" />}
+        defaultOpen={false}
+      >
+        <div className="space-y-5 pt-2">
+          <p className="text-xs sm:text-sm text-[#526059] dark:text-[#B8C4BD] leading-relaxed">
+            Les aérosols sulfatés réfléchissent directement le rayonnement solaire et rendent les nuages plus brillants (effet Twomey). Lorsqu’on réduit la pollution soufrée, ce refroidissement artificiel disparaît en quelques jours.
           </p>
-        </div>
 
-        {/* Interactive Slider */}
-        <div className="bg-slate-950/60 p-4 rounded-xl border border-slate-800 space-y-3">
-          <div className="flex items-center justify-between text-xs font-mono">
-            <span className="text-slate-300">Pourcentage des aérosols refroidissants éliminés :</span>
-            <span className="text-amber-400 font-bold text-sm">{reductionPercent}%</span>
-          </div>
-          <input
-            type="range"
-            min="0"
-            max="100"
-            step="5"
-            value={reductionPercent}
-            onChange={(e) => setReductionPercent(parseInt(e.target.value, 10))}
-            className="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-amber-500"
-          />
-          <div className="flex justify-between text-[10px] text-slate-500 font-mono">
-            <span>0% (Situation actuelle)</span>
-            <span>~50% (Règle maritime IMO 2020 + fermetures charbon)</span>
-            <span>100% (Décarbonation & dépollution totale)</span>
-          </div>
-        </div>
-
-        {/* Calculated Results */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="bg-slate-950/70 p-4 rounded-xl border border-slate-800/80">
-            <span className="text-[11px] font-mono text-slate-400 block">Forçage masqué démasqué :</span>
-            <span className="text-xl font-bold font-mono text-amber-300 block mt-1">
-              +{unmaskingCalc.unmaskedForcing} W/m²
-            </span>
-            <span className="text-[10px] text-slate-400 font-mono block mt-0.5">
-              Rayonnement solaire supplémentaire absorbé par la surface
-            </span>
+          <div className="bg-[#F7F8F5] dark:bg-[#171E1B] border border-[#E7EBE6] dark:border-[#28322D] rounded-xl p-4 space-y-3">
+            <div className="flex items-center justify-between text-xs">
+              <label
+                htmlFor="aerosol-cut-slider"
+                className="font-medium text-[#526059] dark:text-[#B8C4BD] inline-flex items-center gap-1.5"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+                Part des aérosols refroidissants éliminés
+              </label>
+              <strong className="font-mono text-sm text-[#8F6420] dark:text-[#DFB468] tabular-nums">
+                {reductionPercent} %
+              </strong>
+            </div>
+            <input
+              id="aerosol-cut-slider"
+              type="range"
+              min="0"
+              max="100"
+              step="5"
+              value={reductionPercent}
+              onChange={(e) => setReductionPercent(parseInt(e.target.value, 10))}
+              className="w-full accent-[#B88635] h-1.5 bg-[#E7EBE6] dark:bg-[#2B3530] rounded-lg cursor-pointer"
+            />
+            <div className="flex justify-between text-[11px] font-mono text-[#78847D] dark:text-[#98A59E]">
+              <span>0 %</span>
+              <span>~50 % (OMI 2020 + charbon)</span>
+              <span>100 %</span>
+            </div>
           </div>
 
-          <div className="bg-slate-950/70 p-4 rounded-xl border border-slate-800/80">
-            <span className="text-[11px] font-mono text-slate-400 block">Réchauffement transitoire immédiat révélé :</span>
-            <span className="text-xl font-bold font-mono text-rose-400 block mt-1">
-              +{unmaskingCalc.unmaskedTempRise} °C
-            </span>
-            <span className="text-[10px] text-slate-400 font-mono block mt-0.5">
-              Réponse thermique quasi-immédiate (5 à 15 ans)
-            </span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <MetricCard
+              label="Forçage masqué révélé"
+              accent="ochre"
+              value={`+${unmaskingCalc.unmaskedForcing}`}
+              unit="W/m²"
+              sublabel="Rayonnement solaire absorbé supplémentaire"
+            />
+            <MetricCard
+              label="Réchauffement transitoire démasqué"
+              accent="terracotta"
+              value={`+${unmaskingCalc.unmaskedTempRise}`}
+              unit="°C"
+              sublabel="Réponse sur 5 à 15 ans"
+            />
+          </div>
+
+          <div className="p-3.5 rounded-xl bg-[#F7F1E6] dark:bg-[#2C2418] border border-[#E5D7BE] dark:border-[#473A26] text-xs text-[#26352F] dark:text-[#D5DDD8] leading-relaxed">
+            <strong>Cas observé OMI 2020 :</strong> l’abaissement de la teneur en soufre des carburants maritimes (de 3,5 % à 0,5 %) au 1er janvier 2020 a réduit de plus de 8 Mt/an le SO₂ océanique, réduisant la luminosité des traînées nuageuses de navires sur l’Atlantique Nord.
           </div>
         </div>
+      </CollapsiblePanel>
 
-        <div className="bg-slate-950/40 p-3 rounded-lg border border-slate-800 text-[11px] text-slate-400 font-mono leading-relaxed">
-          💡 <strong>Le cas réel de l'OMI 2020 (Réglementation maritime) :</strong> Au 1er janvier 2020, l'Organisation Maritime Internationale a imposé une baisse de 86% de la teneur en soufre des carburants marins (de 3,5% à 0,5%).
-          Cela a éliminé plus de 8 Mt de SO₂ par an sur les océans, dissipant les traînées de condensation des navires (ship tracks) et provoquant un surplus d'absorption solaire mesuré par les satellites CERES particulièrement marqué sur l'Atlantique Nord en 2023–2024.
+      <CollapsiblePanel
+        title="Distinction : aérosols troposphériques vs stratosphériques (volcans)"
+        subtitle="Altitude, origine, temps de résidence et portée climatique"
+        icon={<Info className="w-4 h-4" />}
+        defaultOpen={false}
+      >
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 text-xs text-[#526059] dark:text-[#B8C4BD] leading-relaxed">
+          <div className="bg-[#F7F8F5] dark:bg-[#171E1B] border border-[#E7EBE6] dark:border-[#28322D] rounded-xl p-4 space-y-1.5">
+            <strong className="text-[#3F6F89] dark:text-[#8DC0DA] block">
+              Aérosols troposphériques (0–12 km)
+            </strong>
+            <p>
+              Issus des activités humaines continues, feux et déserts. Durée de vie courte (<strong>5 à 10 jours</strong>) car lessivés par les pluies ; maintiennent un effet refroidissant tant qu’ils sont réémis.
+            </p>
+          </div>
+          <div className="bg-[#F7F8F5] dark:bg-[#171E1B] border border-[#E7EBE6] dark:border-[#28322D] rounded-xl p-4 space-y-1.5">
+            <strong className="text-[#A65339] dark:text-[#DC896E] block">
+              Aérosols stratosphériques (15–35 km)
+            </strong>
+            <p>
+              Injectés par les grandes éruptions explosives au-dessus des nuages. Durée de vie de <strong>1 à 3 ans</strong> sans lessivage, générant un choc de refroidissement transitoire.
+            </p>
+          </div>
         </div>
-      </div>
+      </CollapsiblePanel>
     </div>
   );
 };

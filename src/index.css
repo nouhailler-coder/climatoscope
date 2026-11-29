@@ -1,94 +1,100 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+:root {
+  --bg-canvas: #F7F8F5;
+  --bg-subtle: #F0F3EF;
+  --bg-surface: #FFFFFF;
+  --bg-blue-tint: #EAF2F5;
+  --text-primary: #26352F;
+  --text-secondary: #78847D;
+  --border-hairline: #E7EBE6;
+  --accent-primary: #365C4A;
+  --accent-sage: #789681;
+  --accent-blue: #719DB5;
+  --elevation-sm: 0 1px 2px rgba(38, 53, 47, 0.04);
+  --elevation-md: 0 6px 20px rgba(38, 53, 47, 0.06);
+}
+
+.dark {
+  --bg-canvas: #111614;
+  --bg-subtle: #181F1C;
+  --bg-surface: #1D2522;
+  --bg-blue-tint: #1B2830;
+  --text-primary: #EDF1EE;
+  --text-secondary: #98A59E;
+  --border-hairline: #2B3530;
+  --accent-primary: #6FA186;
+  --accent-sage: #8CAE96;
+  --accent-blue: #7FAEC7;
+  --elevation-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --elevation-md: 0 10px 28px rgba(0, 0, 0, 0.35);
+}
 
 @layer base {
-  :root {
-    --bg-main: #020617;
-    --text-main: #f8fafc;
-    --card-bg: rgba(15, 23, 42, 0.7);
-    --card-border: #1e293b;
-    --card-hover: rgba(30, 41, 59, 0.8);
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
   }
 
-  html.light {
-    --bg-main: #f8fafc;
-    --text-main: #0f172a;
-    --card-bg: rgba(255, 255, 255, 0.95);
-    --card-border: #e2e8f0;
-    --card-hover: rgba(241, 245, 249, 1);
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    overflow-x: hidden;
   }
 
-  html.light body {
-    background-color: #f8fafc;
-    color: #0f172a;
-  }
-
-  html.dark body {
-    background-color: #020617;
-    color: #f8fafc;
+  button:not(:disabled),
+  [role="button"] {
+    cursor: pointer;
   }
 }
 
-/* Light mode overrides for component backgrounds and borders */
-html.light .bg-slate-950 {
-  background-color: #ffffff !important;
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
-html.light .bg-slate-950\/90,
-html.light .bg-slate-950\/80,
-html.light .bg-slate-950\/70 {
-  background-color: rgba(255, 255, 255, 0.95) !important;
+.scientific-measure {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "zero" 1;
 }
 
-html.light .bg-slate-900,
-html.light .bg-slate-900\/70,
-html.light .bg-slate-900\/60,
-html.light .bg-slate-900\/50,
-html.light .bg-slate-900\/40 {
-  background-color: #f1f5f9 !important;
+.surface-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--elevation-sm);
 }
 
-html.light .bg-slate-800,
-html.light .bg-slate-800\/60,
-html.light .bg-slate-800\/50 {
-  background-color: #e2e8f0 !important;
+.surface-subtle {
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
 }
 
-html.light .border-slate-800,
-html.light .border-slate-800\/80,
-html.light .border-slate-800\/60,
-html.light .border-slate-700,
-html.light .border-slate-700\/80,
-html.light .border-slate-700\/60 {
-  border-color: #cbd5e1 !important;
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
 }
 
-html.light .text-white {
-  color: #0f172a !important;
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
 }
 
-html.light .text-slate-100,
-html.light .text-slate-200 {
-  color: #1e293b !important;
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(120, 132, 125, 0.28);
+  border-radius: 9999px;
 }
 
-html.light .text-slate-300 {
-  color: #334155 !important;
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 132, 125, 0.45);
 }
 
-html.light .text-slate-400 {
-  color: #64748b !important;
-}
-
-/* Custom Scrollbar */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-/* Tooltip animation */
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -101,5 +107,17 @@ html.light .text-slate-400 {
 }
 
 .animate-fade-in {
-  animation: fadeIn 0.15s ease-out forwards;
+  animation: fadeIn 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-fade-in {
+    animation: none;
+  }
+  * {
+    transition-duration: 0.01ms !important;
+  }
 }

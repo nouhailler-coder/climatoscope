@@ -1,14 +1,23 @@
 import React, { useState } from 'react';
+import { Download, ShieldCheck } from 'lucide-react';
 import { TimeSeriesChart } from '../components/charts/TimeSeriesChart';
 import { QualityBadge } from '../components/common/QualityBadge';
 import { StatusBadge } from '../components/common/StatusBadge';
 import { ContextualBanner } from '../components/common/ContextualBanner';
-import { HelpTooltip } from '../components/common/HelpTooltip';
+import {
+  PageHeader,
+  MetricCard,
+  CollapsiblePanel,
+  LoadingState,
+  ErrorState,
+} from '../components/ui';
 import { useDataset } from '../hooks/useDataset';
 import { exportDatasetToCSV, exportDatasetToJSON } from '../utils/export';
-import { Globe, ArrowDown, ArrowUp, Info, Download, ShieldCheck, Layers, Sun } from 'lucide-react';
+import { useTheme } from '../context/ThemeContext';
+import { getDomainColor } from '../styles/themeTokens';
 
 export const CeresPage: React.FC = () => {
+  const { theme } = useTheme();
   const [selectedFlux, setSelectedFlux] = useState<'net' | 'olr' | 'albedo'>('net');
 
   const datasetId =
@@ -36,200 +45,184 @@ export const CeresPage: React.FC = () => {
   const latestOlr = ceresOlr.dataset?.data[ceresOlr.dataset.data.length - 1];
   const latestAlbedo = ceresAlbedo.dataset?.data[ceresAlbedo.dataset.data.length - 1];
 
+  const chartColor =
+    selectedFlux === 'net'
+      ? getDomainColor('gases', theme)
+      : selectedFlux === 'olr'
+      ? getDomainColor('temperature', theme)
+      : getDomainColor('ocean', theme);
+
   return (
-    <div className="space-y-6">
-      {/* Title & Overview */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-800">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-amber-950/60 border border-amber-700/40 text-amber-400">
-              <Globe className="w-6 h-6" />
-            </div>
-            <div>
-              <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-                <span>Module 🌍 CERES — Bilan Énergétique au Sommet de l’Atmosphère</span>
-                <HelpTooltip
-                  title="Bilan Radiatif TOA"
-                  content="Clouds and the Earth's Radiant Energy System (CERES). Mesure directement le déséquilibre énergétique net (EEI) entre le flux solaire entrant et les flux sortants (réflexion et infrarouge thermique)."
-                />
-              </h2>
-              <p className="text-xs text-slate-400 font-mono">
-                Clouds and the Earth’s Radiant Energy System — NASA Langley Research Center
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <StatusBadge status={ceres.status} onRefresh={ceres.refresh} />
-          <QualityBadge report={ceres.qualityReport} />
-          {ceres.dataset && (
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={() => handleExport('csv')}
-                className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-mono text-slate-300 flex items-center gap-1 transition cursor-pointer"
-                title="Exporter la série en CSV"
-              >
-                <Download className="w-3 h-3 text-cyan-400" />
-                CSV
-              </button>
-              <button
-                onClick={() => handleExport('json')}
-                className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-mono text-slate-300 flex items-center gap-1 transition cursor-pointer"
-                title="Exporter la série en JSON"
-              >
-                <Download className="w-3 h-3 text-cyan-400" />
-                JSON
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Contextual Onboarding Banner */}
-      <ContextualBanner
-        screenId="ceres_radiation"
-        title="Bilan radiatif au sommet de l'atmosphère (TOA) & NASA CERES"
-        summary="Les radiomètres spatiaux CERES (Terra, Aqua, Suomi-NPP) quantifient le déséquilibre énergétique fondamental de la planète : l'énergie qui entre moins celle qui sort."
-        sourceOrg="NASA Langley Research Center (CERES EBAF Ed4.2)"
-        methodologyNote="Calcul direct du flux net au sommet de l'atmosphère : Net = SW_in (340.4 W/m²) - [SW_out (Albédo ~98.5 W/m²) + LW_out (Rayonnement OLR ~240.5 W/m²)]. Un flux net positif signifie que la planète accumule de la chaleur."
-        keyTakeaway="Le déséquilibre net planétaire mesuré est passé de +0.6 W/m² (années 2000) à plus de +1.1 W/m² dans les années 2020, confirmant l'accélération de l'accumulation calorifique dans le système climatique."
-        defaultOpen={true}
+    <div className="space-y-8">
+      <PageHeader
+        category="Forçages Radiatifs"
+        title="Bilan radiatif CERES (TOA)"
+        description="Mesures spatiales du bilan énergétique au sommet de l’atmosphère : flux solaire entrant, réflexion planétaire, infrarouge sortant et déséquilibre net (EEI)."
+        helpTitle="Bilan énergétique au sommet de l'atmosphère"
+        helpContent="À l'équilibre parfait, l'énergie solaire absorbée est égale à l'énergie infrarouge réémise vers l'espace (flux net = 0 W/m²). Un flux positif signifie que la Terre accumule de la chaleur."
+        actions={
+          <>
+            <StatusBadge
+              status={ceres.status}
+              onRefresh={ceres.refresh}
+              lastObservationDate={ceres.dataset?.metadata.lastObservationDate || ceres.dataset?.metadata.endDate}
+              retrievedAt={ceres.dataset?.metadata.retrievedAt}
+            />
+            <QualityBadge report={ceres.qualityReport} />
+            {ceres.dataset && (
+              <div className="inline-flex rounded-xl bg-[#F0F3EF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => handleExport('csv')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[#526059] dark:text-[#B8C4BD] hover:text-[#26352F] dark:hover:text-[#EDF1EE] hover:bg-[#FFFFFF] dark:hover:bg-[#25302B] transition-colors cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>CSV</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleExport('json')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[#526059] dark:text-[#B8C4BD] hover:text-[#26352F] dark:hover:text-[#EDF1EE] hover:bg-[#FFFFFF] dark:hover:bg-[#25302B] transition-colors cursor-pointer"
+                >
+                  <span>JSON</span>
+                </button>
+              </div>
+            )}
+          </>
+        }
       />
 
-      {/* TOA Energy Flow Diagram Card */}
-      <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 shadow-xl">
-        <h3 className="text-xs font-mono uppercase tracking-wider text-slate-300 mb-4 flex items-center gap-2">
-          <Layers className="w-4 h-4 text-cyan-400" />
-          Décomposition des Flux Radiatifs au Sommet de l'Atmosphère (TOA) :
-        </h3>
-
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs font-mono">
-          <div className="bg-slate-950/70 p-3.5 rounded-xl border border-slate-800">
-            <div className="flex items-center justify-between text-amber-400 mb-1">
-              <span className="font-semibold">Solaire Entrant (SW_in)</span>
-              <ArrowDown className="w-4 h-4" />
-            </div>
-            <div className="text-xl font-bold text-white font-mono mt-1">340,4 W/m²</div>
-            <div className="text-[10px] text-slate-400 mt-0.5">TSI / 4 (Flux géométrique sphérique)</div>
-          </div>
-
-          <div className="bg-slate-950/70 p-3.5 rounded-xl border border-slate-800">
-            <div className="flex items-center justify-between text-cyan-400 mb-1">
-              <span className="font-semibold">Solaire Réfléchi (SW_out)</span>
-              <ArrowUp className="w-4 h-4" />
-            </div>
-            <div className="text-xl font-bold text-cyan-300 font-mono mt-1">
-              {latestAlbedo?.value != null ? `${latestAlbedo.value.toFixed(1)} W/m²` : 'Donnée indisponible'}
-            </div>
-            <div className="text-[10px] text-slate-400 mt-0.5">
-              {latestAlbedo?.timestamp ? `Albédo planétaire (${latestAlbedo.timestamp})` : 'Albédo planétaire'}
-            </div>
-          </div>
-
-          <div className="bg-slate-950/70 p-3.5 rounded-xl border border-slate-800">
-            <div className="flex items-center justify-between text-rose-400 mb-1">
-              <span className="font-semibold">Infrarouge Sortant (OLR)</span>
-              <ArrowUp className="w-4 h-4" />
-            </div>
-            <div className="text-xl font-bold text-rose-300 font-mono mt-1">
-              {latestOlr?.value != null ? `${latestOlr.value.toFixed(1)} W/m²` : 'Donnée indisponible'}
-            </div>
-            <div className="text-[10px] text-slate-400 mt-0.5">
-              {latestOlr?.timestamp ? `Émission thermique (${latestOlr.timestamp})` : 'Émission thermique'}
-            </div>
-          </div>
-
-          <div className="bg-slate-950/70 p-3.5 rounded-xl border border-emerald-500/40">
-            <div className="flex items-center justify-between text-emerald-400 mb-1">
-              <span className="font-semibold">Déséquilibre Net (EEI)</span>
-              <span className="text-[11px] font-bold">Δ = IN - OUT</span>
-            </div>
-            <div className="text-xl font-bold text-emerald-300 font-mono mt-1">
-              {latestNet?.value != null ? `+${latestNet.value.toFixed(2)} W/m²` : 'Donnée indisponible'}
-            </div>
-            <div className="text-[10px] text-emerald-400/90 mt-0.5">
-              {latestNet?.timestamp ? `NASA CERES EBAF (${latestNet.timestamp})` : 'Chaleur piégée en continu'}
-            </div>
-          </div>
-        </div>
-      </div>
+      {/* TOA Energy Flow 4-Card Summary */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <MetricCard
+          label="Solaire entrant (SW_in)"
+          accent="ochre"
+          value="340,4"
+          unit="W/m²"
+          sublabel="TSI / 4 (géométrie sphérique)"
+        />
+        <MetricCard
+          label="Solaire réfléchi (SW_out)"
+          accent="ocean"
+          loading={ceresAlbedo.loading}
+          value={latestAlbedo?.value != null ? latestAlbedo.value.toFixed(1) : 'Donnée indisponible'}
+          unit={latestAlbedo?.value != null ? 'W/m²' : undefined}
+          referenceDate={latestAlbedo?.timestamp}
+          sublabel="Albédo nuages & surfaces"
+        />
+        <MetricCard
+          label="Infrarouge sortant (OLR)"
+          accent="terracotta"
+          loading={ceresOlr.loading}
+          value={latestOlr?.value != null ? latestOlr.value.toFixed(1) : 'Donnée indisponible'}
+          unit={latestOlr?.value != null ? 'W/m²' : undefined}
+          referenceDate={latestOlr?.timestamp}
+          sublabel="Émission thermique terrestre"
+        />
+        <MetricCard
+          label="Déséquilibre net (EEI)"
+          accent="forest"
+          loading={ceresNet.loading}
+          value={
+            latestNet?.value != null
+              ? `${latestNet.value > 0 ? '+' : ''}${latestNet.value.toFixed(2)}`
+              : 'Donnée indisponible'
+          }
+          unit={latestNet?.value != null ? 'W/m²' : undefined}
+          referenceDate={latestNet?.timestamp}
+          sublabel="Δ = SW_in − (SW_out + OLR)"
+        />
+      </section>
 
       {/* Flux Switcher */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-900/60 border border-slate-800 p-3.5 rounded-xl">
-        <span className="text-xs font-mono text-slate-300 flex items-center gap-1.5">
-          <Layers className="w-4 h-4 text-amber-400" />
-          Sélectionner la composante radiative à tracer :
+      <div className="bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] rounded-2xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <span className="text-xs font-medium text-[#526059] dark:text-[#B8C4BD] px-1">
+          Composante radiative affichée
         </span>
-        <div className="inline-flex rounded-lg bg-slate-950 p-1 border border-slate-800 text-xs">
+        <div className="inline-flex flex-wrap rounded-xl bg-[#F0F3EF] dark:bg-[#171E1B] p-1 border border-[#E7EBE6] dark:border-[#28322D] gap-1 text-xs">
           {[
-            { id: 'net' as const, label: 'Déséquilibre Net (EEI)', desc: 'Flux net piégé dans le système' },
-            { id: 'olr' as const, label: 'Rayonnement Infrarouge (OLR)', desc: 'Émission thermique vers l’espace' },
-            { id: 'albedo' as const, label: 'Solaire Réfléchi (SW_out)', desc: 'Albédo des nuages et glaces' },
-          ].map((item) => (
-            <button
-              key={item.id}
-              onClick={() => setSelectedFlux(item.id)}
-              className={`px-3 py-1.5 rounded-md transition font-medium cursor-pointer ${
-                selectedFlux === item.id
-                  ? 'bg-slate-800 text-amber-300 shadow-sm border border-slate-700/60'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <span>{item.label}</span>
-            </button>
-          ))}
+            { id: 'net' as const, label: 'Déséquilibre net (EEI)' },
+            { id: 'olr' as const, label: 'Infrarouge sortant (OLR)' },
+            { id: 'albedo' as const, label: 'Solaire réfléchi (SW_out)' },
+          ].map((item) => {
+            const active = selectedFlux === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setSelectedFlux(item.id)}
+                className={`px-3 py-1.5 rounded-lg transition-colors font-medium cursor-pointer ${
+                  active
+                    ? 'bg-[#FFFFFF] dark:bg-[#25302B] text-[#26352F] dark:text-[#EDF1EE] shadow-xs'
+                    : 'text-[#78847D] dark:text-[#98A59E] hover:text-[#26352F] dark:hover:text-[#EDF1EE]'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Explanatory Context */}
-      <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-4 text-xs text-slate-300 leading-relaxed flex items-start gap-3">
-        <Info className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
-        <div>
-          <strong className="text-white">Qu'est-ce que le bilan radiatif au sommet de l'atmosphère (TOA) ?</strong>
-          <br />
-          À l'état stationnaire parfait sans forçage additionnel, la Terre réémettrait exactement autant d'énergie vers l'espace qu'elle en absorbe du Soleil (Net = 0 W/m²).
-          Les radiomètres spatiaux CERES montrent un déséquilibre positif continu depuis l'an 2000, oscillant entre <strong>+0,5 et +1,5 W/m²</strong>. Ce flux net excédentaire ne pouvant pas disparaître, il est piégé et réchauffe l'océan, fait fondre la cryosphère et réchauffe la surface.
-        </div>
-      </div>
-
-      {/* Main CERES Chart */}
+      {ceres.loading && !ceres.dataset && <LoadingState />}
+      {ceres.error && !ceres.dataset && <ErrorState message={ceres.error} onRetry={ceres.refresh} />}
       {ceres.dataset && (
         <TimeSeriesChart
           data={ceres.dataset.data}
           metadata={ceres.dataset.metadata}
           status={ceres.status}
-          color={selectedFlux === 'net' ? '#10b981' : selectedFlux === 'olr' ? '#f43f5e' : '#38bdf8'}
+          color={chartColor}
           showMovingAverageDefault={false}
           baselineZero={selectedFlux === 'net'}
         />
       )}
 
-      {/* Cross-Validation Box (CERES vs Argo) */}
-      <div className="bg-slate-900/40 border border-slate-800/80 rounded-xl p-5 text-xs text-slate-400 space-y-3">
-        <h4 className="text-slate-200 font-semibold font-mono uppercase tracking-wider flex items-center gap-2">
-          <ShieldCheck className="w-4 h-4 text-emerald-400" />
-          Validation croisée indépendante : Satellites CERES ↔ Balises océaniques Argo
-        </h4>
-        <p className="leading-relaxed">
-          Un résultat scientifique remarquable des 20 dernières années réside dans la concordance absolue entre deux méthodes de mesure physiquement disjointes :
-        </p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-slate-300">
-          <div className="bg-slate-950/60 p-3 rounded-lg border border-slate-800">
-            <strong className="text-cyan-300 block mb-1">1. Depuis l'espace (NASA CERES)</strong>
-            Des radiomètres en orbite à 700 km d'altitude mesurent directement les photons solaires et infrarouges traversant le sommet de l'atmosphère :
-            <div className="text-emerald-400 font-mono font-bold mt-1">EEI ≈ +0,8 à +1,2 W/m²</div>
-          </div>
-          <div className="bg-slate-950/60 p-3 rounded-lg border border-slate-800">
-            <strong className="text-blue-300 block mb-1">2. Dans les abysses (Réseau Argo)</strong>
-            Des milliers de robots autonomes sous-marins mesurent l'élévation thermique de l'eau entre 0 et 2 000 m de profondeur :
-            <div className="text-blue-400 font-mono font-bold mt-1">Taux OHC ≈ +0,8 à +0,9 W/m²</div>
+      <ContextualBanner
+        screenId="ceres_radiation"
+        title="Bilan radiatif au sommet de l’atmosphère (TOA) & NASA CERES"
+        summary="Les radiomètres spatiaux CERES (Terra, Aqua, Suomi-NPP) quantifient la différence entre l'énergie solaire entrante et l'énergie sortante."
+        sourceOrg="NASA Langley Research Center (CERES EBAF Ed4.2)"
+        methodologyNote="Net = SW_in (340,4 W/m²) − [SW_out (~98,5 W/m²) + LW_out (~240,5 W/m²)]."
+        keyTakeaway="Le déséquilibre énergétique positif continu (+0,5 à +1,3 W/m²) alimente l'accumulation de chaleur dans les océans et la fonte de la cryosphère."
+        defaultOpen={false}
+      />
+
+      <CollapsiblePanel
+        title="Validation croisée indépendante : Satellites CERES ↔ Flotteurs Argo"
+        subtitle="Concordance thermodynamique entre mesures radiométriques spatiales et mesures sous-marines"
+        icon={<ShieldCheck className="w-4 h-4" />}
+        defaultOpen={false}
+      >
+        <div className="space-y-4 pt-2 text-xs sm:text-sm text-[#526059] dark:text-[#B8C4BD] leading-relaxed">
+          <p>
+            Deux systèmes de mesure physiquement indépendants confirment le même ordre de grandeur du déséquilibre énergétique terrestre :
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="bg-[#F7F8F5] dark:bg-[#171E1B] p-4 rounded-xl border border-[#E7EBE6] dark:border-[#28322D] space-y-1">
+              <strong className="text-[#26352F] dark:text-[#EDF1EE] block">
+                1. Depuis l’espace (NASA CERES)
+              </strong>
+              <p className="text-xs">
+                Radiomètres en orbite mesurant le bilan des photons solaires et infrarouges au sommet de l’atmosphère :
+              </p>
+              <div className="font-mono font-semibold text-[#365C4A] dark:text-[#8CAE96] pt-1">
+                EEI ≈ +0,8 à +1,2 W/m²
+              </div>
+            </div>
+            <div className="bg-[#F7F8F5] dark:bg-[#171E1B] p-4 rounded-xl border border-[#E7EBE6] dark:border-[#28322D] space-y-1">
+              <strong className="text-[#26352F] dark:text-[#EDF1EE] block">
+                2. Dans l’océan (Réseau Argo)
+              </strong>
+              <p className="text-xs">
+                Flotteurs autonomes mesurant la hausse thermique de la colonne d’eau (0–2 000 m) :
+              </p>
+              <div className="font-mono font-semibold text-[#3F6F89] dark:text-[#8DC0DA] pt-1">
+                Taux OHC ≈ +0,8 à +0,9 W/m²
+              </div>
+            </div>
           </div>
         </div>
-        <p className="text-[11px] text-slate-400">
-          Cette convergence entre la physique spatiale et l'océanographie in situ constitue l'une des preuves observationnelles les plus rigoureuses de la thermodynamique climatique contemporaine.
-        </p>
-      </div>
+      </CollapsiblePanel>
     </div>
   );
 };

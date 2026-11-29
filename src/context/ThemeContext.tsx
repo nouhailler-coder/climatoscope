@@ -13,15 +13,17 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setThemeState] = useState<Theme>(() => {
     if (typeof window !== 'undefined') {
-      const stored = localStorage.getItem('climatoscope_theme');
-      if (stored === 'light' || stored === 'dark') {
-        return stored;
-      }
-      if (window.matchMedia('(prefers-color-scheme: light)').matches) {
-        return 'light';
+      try {
+        const stored = localStorage.getItem('climatoscope_theme');
+        if (stored === 'light' || stored === 'dark') {
+          return stored;
+        }
+      } catch {
+        // ignore
       }
     }
-    return 'dark'; // Dark observatory aesthetic by default
+    // Light Scientific aesthetic by default
+    return 'light';
   });
 
   useEffect(() => {
@@ -31,13 +33,13 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       root.classList.remove('light');
       root.style.colorScheme = 'dark';
       const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', '#020617');
+      if (meta) meta.setAttribute('content', '#111614');
     } else {
       root.classList.add('light');
       root.classList.remove('dark');
       root.style.colorScheme = 'light';
       const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', '#f8fafc');
+      if (meta) meta.setAttribute('content', '#F7F8F5');
     }
     try {
       localStorage.setItem('climatoscope_theme', theme);

@@ -1,26 +1,45 @@
 import React, { useState } from 'react';
+import { Download, Info, MapPin, RefreshCw } from 'lucide-react';
 import { TimeSeriesChart } from '../components/charts/TimeSeriesChart';
 import { QualityBadge } from '../components/common/QualityBadge';
 import { StatusBadge } from '../components/common/StatusBadge';
 import { ContextualBanner } from '../components/common/ContextualBanner';
-import { HelpTooltip } from '../components/common/HelpTooltip';
 import { WorldMapPicker } from '../components/power/WorldMapPicker';
+import {
+  PageHeader,
+  MetricCard,
+  CollapsiblePanel,
+  LoadingState,
+  ErrorState,
+} from '../components/ui';
 import { PRESET_LOCATIONS } from '../data/baseline/nasa-power-sample';
 import { useDataset } from '../hooks/useDataset';
 import { datasetService } from '../services/dataset-service';
 import { GeoLocation } from '../types/api';
 import { exportDatasetToCSV, exportDatasetToJSON } from '../utils/export';
-import { Radio, MapPin, RefreshCw, Info, Download, ExternalLink } from 'lucide-react';
+import { formatScientificValue } from '../utils/formatters';
+import { useTheme } from '../context/ThemeContext';
+import { getDomainColor } from '../styles/themeTokens';
 
 export const NasaPowerPage: React.FC = () => {
+  const { theme } = useTheme();
+  const solarColor = getDomainColor('solar', theme);
+
   const [currentLoc, setCurrentLoc] = useState<GeoLocation>(datasetService.getNasaPowerLocation());
   const [customLat, setCustomLat] = useState<string>(currentLoc.latitude.toString());
   const [customLon, setCustomLon] = useState<string>(currentLoc.longitude.toString());
   const [isCustomMode, setIsCustomMode] = useState<boolean>(false);
+  const [coordError, setCoordError] = useState<string | null>(null);
 
   const power = useDataset(`nasa-power-radiation-${currentLoc.id}`);
 
+  const latestPoint =
+    power.dataset?.data && power.dataset.data.length > 0
+      ? power.dataset.data[power.dataset.data.length - 1]
+      : undefined;
+
   const handleSelectPreset = (loc: GeoLocation) => {
+    setCoordError(null);
     setIsCustomMode(false);
     setCurrentLoc(loc);
     setCustomLat(loc.latitude.toString());
@@ -30,10 +49,11 @@ export const NasaPowerPage: React.FC = () => {
   };
 
   const handleSelectMapCoords = (lat: number, lon: number) => {
+    setCoordError(null);
     const customLoc: GeoLocation = {
       id: `custom_${lat.toFixed(2)}_${lon.toFixed(2)}`,
       name: `Point [${lat.toFixed(2)}°, ${lon.toFixed(2)}°]`,
-      country: 'Coordonnées carte',
+      country: 'Coordonnées libres',
       latitude: lat,
       longitude: lon,
     };
@@ -50,7 +70,7 @@ export const NasaPowerPage: React.FC = () => {
     const lat = parseFloat(customLat);
     const lon = parseFloat(customLon);
     if (isNaN(lat) || isNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
-      alert('Veuillez entrer des coordonnées valides (-90° à +90° pour la latitude, -180° à +180° pour la longitude).');
+      setCoordError('Coordonnées invalides : latitude entre −90° et +90°, longitude entre −180° et +180°.');
       return;
     }
     handleSelectMapCoords(lat, lon);
@@ -66,171 +86,194 @@ export const NasaPowerPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Title & Overview */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-800">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-cyan-950/60 border border-cyan-700/40 text-cyan-400">
-              <Radio className="w-6 h-6" />
-            </div>
-            <div>
-              <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-                <span>Module 4 — ☀️ NASA POWER (Rayonnement au Sol)</span>
-                <HelpTooltip
-                  title="Rayonnement Solaire au Sol"
-                  content="Paramètre ALLSKY_SFC_SW_DWN : flux radiatif solaire incident descendant intégrant la nébulosité réelle mesuré par satellite, en kWh/m²/jour. Permet d'explorer l'énergie reçue au sol n'importe où sur le globe."
-                />
-              </h2>
-              <p className="text-xs text-slate-400 font-mono">
-                Prediction Of Worldwide Energy Resources — NASA Langley Research Center
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <StatusBadge status={power.status} onRefresh={power.refresh} />
-          <QualityBadge report={power.qualityReport} />
-          {power.dataset && (
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={() => handleExport('csv')}
-                className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-mono text-slate-300 flex items-center gap-1 transition cursor-pointer"
-                title="Exporter la série en CSV"
-              >
-                <Download className="w-3 h-3 text-cyan-400" />
-                CSV
-              </button>
-              <button
-                onClick={() => handleExport('json')}
-                className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-mono text-slate-300 flex items-center gap-1 transition cursor-pointer"
-                title="Exporter la série en JSON"
-              >
-                <Download className="w-3 h-3 text-cyan-400" />
-                JSON
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Contextual Onboarding Banner */}
-      <ContextualBanner
-        screenId="nasa_power"
-        title="Rayonnement solaire incident au sol & Climatologie locale"
-        summary="Le programme NASA POWER fournit des données de rayonnement solaire descendant issues de réanalyses satellite mondiales à résolution 0.5° × 0.5°."
-        sourceOrg="NASA Langley Research Center (POWER Project)"
-        methodologyNote="Intégration journalière et mensuelle du flux à ciel variable (ALLSKY_SFC_SW_DWN) en kWh/m²/jour, combinant données satellitaires GEWEX/SRB, CERES et assimilation météorologique MERRA-2."
-        keyTakeaway="Ce module illustre la différence fondamentale entre l'irradiance au sommet de l'atmosphère (TSI ~1361 W/m²) et le flux effectif absorbé au sol, modulé par l'épaisseur optique atmosphérique, les nuages et la latitude."
-        defaultOpen={true}
+    <div className="space-y-8">
+      <PageHeader
+        category="Outils & Données"
+        title="Rayonnement solaire au sol (NASA POWER)"
+        description="Énergie solaire incidente descendante intégrée au sol (ALLSKY_SFC_SW_DWN, en kWh/m²/jour) pour n’importe quel point du globe."
+        helpTitle="Paramètre ALLSKY_SFC_SW_DWN"
+        helpContent="Flux radiatif solaire descendant au sol intégrant la nébulosité réelle observée par satellite (GEWEX/SRB, CERES et MERRA-2) à résolution 0,5° × 0,5°."
+        actions={
+          <>
+            <StatusBadge
+              status={power.status}
+              onRefresh={power.refresh}
+              lastObservationDate={power.dataset?.metadata.lastObservationDate || power.dataset?.metadata.endDate}
+              retrievedAt={power.dataset?.metadata.retrievedAt}
+            />
+            <QualityBadge report={power.qualityReport} />
+            {power.dataset && (
+              <div className="inline-flex rounded-xl bg-[#F0F3EF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => handleExport('csv')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[#526059] dark:text-[#B8C4BD] hover:text-[#26352F] dark:hover:text-[#EDF1EE] hover:bg-[#FFFFFF] dark:hover:bg-[#25302B] transition-colors cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>CSV</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleExport('json')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[#526059] dark:text-[#B8C4BD] hover:text-[#26352F] dark:hover:text-[#EDF1EE] hover:bg-[#FFFFFF] dark:hover:bg-[#25302B] transition-colors cursor-pointer"
+                >
+                  <span>JSON</span>
+                </button>
+              </div>
+            )}
+          </>
+        }
       />
 
-      {/* Interactive World Map Picker */}
+      <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <MetricCard
+          label="Station ou coordonnée active"
+          accent="sage"
+          value={currentLoc.name}
+          sublabel={currentLoc.country}
+        />
+        <MetricCard
+          label="Dernier flux mesuré"
+          accent="ochre"
+          loading={power.loading}
+          value={
+            latestPoint?.value != null
+              ? formatScientificValue(latestPoint.value, '', 2)
+              : 'Donnée indisponible'
+          }
+          unit={latestPoint?.value != null ? 'kWh/m²/j' : undefined}
+          referenceDate={latestPoint?.timestamp}
+          sublabel="ALLSKY_SFC_SW_DWN"
+        />
+        <MetricCard
+          label="Coordonnées géographiques"
+          accent="ocean"
+          value={`${currentLoc.latitude.toFixed(2)}°, ${currentLoc.longitude.toFixed(2)}°`}
+          sublabel="Résolution grille 0,5° × 0,5°"
+        />
+      </section>
+
       <WorldMapPicker
         currentLocation={currentLoc}
         onSelectLocation={handleSelectPreset}
         onSelectCoordinates={handleSelectMapCoords}
       />
 
-      {/* Location Selector Controls */}
-      <div className="bg-slate-900/70 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
-        <div>
-          <span className="text-xs font-mono uppercase tracking-wider text-slate-300 block mb-2 flex items-center gap-1.5">
-            <MapPin className="w-3.5 h-3.5 text-cyan-400" />
-            Observatoires et villes de référence :
-          </span>
+      {/* Station Presets & Custom Coordinates */}
+      <section className="bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] rounded-2xl p-5 space-y-4">
+        <div className="space-y-2.5">
+          <div className="text-xs font-medium text-[#526059] dark:text-[#B8C4BD] flex items-center gap-1.5">
+            <MapPin className="w-3.5 h-3.5 text-[#365C4A] dark:text-[#8CAE96]" aria-hidden="true" />
+            <span>Observatoires et villes de référence</span>
+          </div>
           <div className="flex flex-wrap gap-2">
             {PRESET_LOCATIONS.map((loc) => {
               const isSelected = !isCustomMode && currentLoc.id === loc.id;
               return (
                 <button
                   key={loc.id}
+                  type="button"
                   onClick={() => handleSelectPreset(loc)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
                     isSelected
-                      ? 'bg-cyan-950/80 text-cyan-300 border-cyan-500 shadow-sm'
-                      : 'bg-slate-950/60 text-slate-400 border-slate-800 hover:text-slate-200'
+                      ? 'bg-[#365C4A] dark:bg-[#6FA186] text-white dark:text-[#111614] border-transparent'
+                      : 'bg-[#F7F8F5] dark:bg-[#171E1B] text-[#526059] dark:text-[#B8C4BD] border-[#E7EBE6] dark:border-[#28322D] hover:border-[#789681]'
                   }`}
                 >
                   <span>{loc.name}</span>
-                  <span className="text-[10px] ml-1.5 opacity-70 font-mono">({loc.country})</span>
+                  <span className="ml-1.5 opacity-75 font-mono text-[11px]">({loc.country})</span>
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* Custom coordinates form */}
-        <form onSubmit={handleApplyCustomCoords} className="pt-3 border-t border-slate-800/80 flex flex-wrap items-center gap-3">
-          <span className="text-xs font-mono text-slate-400">Ou coordonnées libres :</span>
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-mono text-slate-400">Lat :</label>
-            <input
-              type="number"
-              step="any"
-              min="-90"
-              max="90"
-              value={customLat}
-              onChange={(e) => setCustomLat(e.target.value)}
-              className="w-24 px-2 py-1 rounded bg-slate-950 border border-slate-700 text-xs text-white font-mono"
-            />
+        <form
+          onSubmit={handleApplyCustomCoords}
+          className="pt-4 border-t border-[#E7EBE6] dark:border-[#2B3530] space-y-2"
+        >
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-xs text-[#78847D] dark:text-[#98A59E]">Coordonnées personnalisées :</span>
+            <label className="inline-flex items-center gap-1.5 text-xs font-mono text-[#526059] dark:text-[#B8C4BD]">
+              <span>Lat</span>
+              <input
+                type="number"
+                step="any"
+                min="-90"
+                max="90"
+                value={customLat}
+                onChange={(e) => setCustomLat(e.target.value)}
+                className="w-24 px-2.5 py-1.5 rounded-lg bg-[#F7F8F5] dark:bg-[#171E1B] border border-[#E7EBE6] dark:border-[#28322D] text-xs text-[#26352F] dark:text-[#EDF1EE] font-mono focus:outline-none focus:border-[#365C4A]"
+              />
+            </label>
+            <label className="inline-flex items-center gap-1.5 text-xs font-mono text-[#526059] dark:text-[#B8C4BD]">
+              <span>Lon</span>
+              <input
+                type="number"
+                step="any"
+                min="-180"
+                max="180"
+                value={customLon}
+                onChange={(e) => setCustomLon(e.target.value)}
+                className="w-24 px-2.5 py-1.5 rounded-lg bg-[#F7F8F5] dark:bg-[#171E1B] border border-[#E7EBE6] dark:border-[#28322D] text-xs text-[#26352F] dark:text-[#EDF1EE] font-mono focus:outline-none focus:border-[#365C4A]"
+              />
+            </label>
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#F0F3EF] dark:bg-[#24312B] hover:bg-[#E7EBE6] dark:hover:bg-[#2F3D37] text-xs font-medium text-[#365C4A] dark:text-[#8CAE96] transition-colors cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Interroger l’API NASA POWER</span>
+            </button>
           </div>
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-mono text-slate-400">Lon :</label>
-            <input
-              type="number"
-              step="any"
-              min="-180"
-              max="180"
-              value={customLon}
-              onChange={(e) => setCustomLon(e.target.value)}
-              className="w-24 px-2 py-1 rounded bg-slate-950 border border-slate-700 text-xs text-white font-mono"
-            />
-          </div>
-          <button
-            type="submit"
-            className="px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 border border-slate-600 transition cursor-pointer flex items-center gap-1"
-          >
-            <RefreshCw className="w-3 h-3 text-cyan-400" />
-            <span>Interroger l'API NASA POWER</span>
-          </button>
+          {coordError && (
+            <p className="text-xs text-[#A65339] dark:text-[#DC896E]" role="alert">
+              {coordError}
+            </p>
+          )}
         </form>
-      </div>
+      </section>
 
-      {/* Explanatory Context */}
-      <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-4 text-xs text-slate-300 leading-relaxed flex items-start gap-3">
-        <Info className="w-4 h-4 text-cyan-400 flex-shrink-0 mt-0.5" />
-        <div>
-          La variable <code className="text-cyan-300 font-mono">ALLSKY_SFC_SW_DWN</code> (All Sky Surface Downward Shortwave Irradiance) mesure l'énergie solaire moyenne arrivant au sol, après absorption et diffusion par les nuages, la vapeur d'eau et les aérosols.
-          Exprimée en <strong className="text-slate-100">kWh/m²/jour</strong>, elle met en évidence l'effet direct de la latitude, de la nébulosité locale et de la dynamique atmosphérique régionale.
-        </div>
-      </div>
-
-      {/* Graphique principal : NASA POWER */}
+      {power.loading && !power.dataset && <LoadingState />}
+      {power.error && !power.dataset && <ErrorState message={power.error} onRetry={power.refresh} />}
       {power.dataset && (
         <TimeSeriesChart
           data={power.dataset.data}
           metadata={power.dataset.metadata}
           status={power.status}
-          color="#06b6d4"
+          color={solarColor}
           showMovingAverageDefault={true}
         />
       )}
 
-      {/* Metadata & API Details */}
-      <div className="bg-slate-900/40 border border-slate-800/80 rounded-xl p-5 text-xs text-slate-400 space-y-2">
-        <h4 className="text-slate-200 font-semibold font-mono uppercase tracking-wider">
-          Caractéristiques de l'API NASA POWER :
-        </h4>
-        <p>
-          Point de terminaison public : <code className="text-cyan-300 font-mono">https://power.larc.nasa.gov/api/temporal/monthly/point</code>
-        </p>
-        <p>
-          Données issues des satellites météorologiques géostationnaires et polaires (FLASHFlux, CERES SYN1deg).
-          Mise en cache IndexedDB automatique pour un usage offline transparent.
-        </p>
-      </div>
+      <ContextualBanner
+        screenId="nasa_power"
+        title="Rayonnement solaire incident au sol & Climatologie locale"
+        summary="Le programme NASA POWER fournit des séries mensuelles de rayonnement solaire descendant à résolution 0,5° × 0,5°."
+        sourceOrg="NASA Langley Research Center (POWER Project)"
+        methodologyNote="Flux à ciel variable (ALLSKY_SFC_SW_DWN) en kWh/m²/jour combinant observations satellite GEWEX/SRB, CERES et réanalyse MERRA-2."
+        keyTakeaway="Ce module illustre la différence entre l'irradiance au sommet de l'atmosphère (~1 361 W/m²) et l'énergie reçue au sol après diffusion et couverture nuageuse."
+        defaultOpen={false}
+      />
+
+      <CollapsiblePanel
+        title="Caractéristiques techniques de l’API NASA POWER"
+        subtitle="Point de terminaison public et mise en cache locale IndexedDB"
+        icon={<Info className="w-4 h-4" />}
+        defaultOpen={false}
+      >
+        <div className="space-y-2 pt-2 text-xs text-[#526059] dark:text-[#B8C4BD] leading-relaxed">
+          <p>
+            Point de terminaison public :{' '}
+            <code className="font-mono text-[#365C4A] dark:text-[#8CAE96]">
+              https://power.larc.nasa.gov/api/temporal/monthly/point
+            </code>
+          </p>
+          <p>
+            Données issues des satellites météorologiques géostationnaires et polaires (FLASHFlux, CERES SYN1deg), mises en cache localement dans IndexedDB pour la consultation hors ligne.
+          </p>
+        </div>
+      </CollapsiblePanel>
     </div>
   );
 };
