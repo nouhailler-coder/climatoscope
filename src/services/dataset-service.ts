@@ -124,8 +124,8 @@ const PROVENANCE_REGISTRY: Record<string, ProvenanceDefinition> = {
     calculationMethod: 'Contenu thermique océanique historique de surface (0-700 m) reconstruit par NOAA NCEI (bathythermographes et Argo).'
   },
   'energy-ceres-net-toa': {
-    provenanceType: 'live_feed',
-    hasLiveEndpoint: true,
+    provenanceType: 'embedded_historical',
+    hasLiveEndpoint: false,
     sourceUrl: 'https://ceres.larc.nasa.gov/',
     calculationMethod: 'Déséquilibre énergétique net au sommet de l\'atmosphère (EEI = ASR - OLR) mesuré par radiomètres spatiaux CERES EBAF Ed4.2.'
   },
@@ -142,8 +142,8 @@ const PROVENANCE_REGISTRY: Record<string, ProvenanceDefinition> = {
     calculationMethod: 'Flux solaire réfléchi (SW_out) mesuré par radiométrie satellitaire CERES au sommet de l\'atmosphère.'
   },
   'volcano-saod-giss': {
-    provenanceType: 'live_feed',
-    hasLiveEndpoint: true,
+    provenanceType: 'embedded_historical',
+    hasLiveEndpoint: false,
     sourceUrl: 'https://data.giss.nasa.gov/modelforce/strataer/',
     calculationMethod: 'Épaisseur optique des aérosols stratosphériques (SAOD à 550 nm) issue de lidars, photomètres et satellites SAGE/CALIOP (NASA GISS).'
   },
@@ -315,6 +315,44 @@ class DatasetService {
   private liveFetchedIds = new Set<string>();
   private lastErrors = new Map<string, string>();
   private inFlightRequests = new Map<string, Promise<{ dataset: InternalDataset; status: CacheStatus }>>();
+  private listeners = new Set<() => void>();
+  private dbHydrated = false;
+
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private notifyListeners() {
+    for (const listener of this.listeners) {
+      try {
+        listener();
+      } catch {
+        // ignore listener errors
+      }
+    }
+  }
+
+  async hydrateFromDb(): Promise<void> {
+    if (this.dbHydrated) return;
+    this.dbHydrated = true;
+    try {
+      const stored = await dbService.getAllDatasets();
+      let updated = false;
+      for (const item of stored) {
+        if (item?.metadata?.id && item.data?.length > 0 && !this.memoryCache.has(item.metadata.id)) {
+          item.metadata = this.enrichMetadata(item.metadata, item.metadata.id, item.data);
+          this.memoryCache.set(item.metadata.id, item);
+          updated = true;
+        }
+      }
+      if (updated) this.notifyListeners();
+    } catch {
+      // ignore IndexedDB read errors
+    }
+  }
 
   private getProvenanceDef(datasetId: string): ProvenanceDefinition | undefined {
     return (
@@ -455,8 +493,9 @@ class DatasetService {
         metadata = this.argoProvider.get700mMetadata();
         status = 'embedded_historical';
       } else if (datasetId === 'energy-ceres-net-toa') {
-        points = await this.ceresProvider.fetchData({ forceRefresh });
+        points = this.ceresProvider.getBaselineData();
         metadata = this.ceresProvider.getMetadata();
+        status = 'embedded_historical';
       } else if (datasetId === 'energy-ceres-olr-toa') {
         points = this.ceresProvider.getOlrData();
         metadata = this.ceresProvider.getOlrMetadata();
@@ -466,8 +505,9 @@ class DatasetService {
         metadata = this.ceresProvider.getAlbedoMetadata();
         status = 'embedded_historical';
       } else if (datasetId === 'volcano-saod-giss') {
-        points = await this.volcanoProvider.fetchData({ forceRefresh });
+        points = this.volcanoProvider.getBaselineData();
         metadata = this.volcanoProvider.getMetadata();
+        status = 'embedded_historical';
       } else if (datasetId === 'seaice-arctic-september-nsidc') {
         points = await this.seaIceProvider.fetchData({ forceRefresh });
         metadata = this.seaIceProvider.getMetadata();
@@ -545,6 +585,7 @@ class DatasetService {
       if (!provDef?.hasLiveEndpoint) {
         this.memoryCache.set(datasetId, fallbackDataset);
       }
+      this.notifyListeners();
       return { dataset: fallbackDataset, status: 'embedded_historical' };
     }
 
@@ -581,6 +622,7 @@ class DatasetService {
       }
     }
 
+    this.notifyListeners();
     return { dataset: internalDataset, status };
   }
 
@@ -853,7 +895,7 @@ class DatasetService {
     const total = liveIds.length;
     let done = 0;
 
-    const concurrency = 4;
+    const concurrency = 2;
     let cursor = 0;
 
     const worker = async () => {
@@ -870,6 +912,51 @@ class DatasetService {
     return this.getAllCatalogStatuses();
   }
 
+  getDatasetFreshnessSnapshot(datasetIds: string[]): Array<{
+    id: string;
+    shortName: string;
+    lastObservationDate: string;
+    ageMonths: number;
+    status: CacheStatus;
+    supportsLiveSync: boolean;
+    lastError?: string;
+  }> {
+    const now = new Date();
+    return datasetIds.map((id) => {
+      const provDef = this.getProvenanceDef(id);
+      const supportsLiveSync = Boolean(provDef?.hasLiveEndpoint);
+      let cached = this.memoryCache.get(id);
+      if (!cached && id === 'nasa-power-daily-solar') {
+        for (const [key, val] of this.memoryCache.entries()) {
+          if (key.startsWith('nasa-power-radiation')) {
+            cached = val;
+            break;
+          }
+        }
+      }
+      const meta = cached
+        ? this.enrichMetadata(cached.metadata, id, cached.data)
+        : this.enrichMetadata(this.getMetadataById(id), id, this.getBaselinePoints(id));
+      const lastObs = meta.lastObservationDate || meta.endDate || '';
+      const ageMonths = getObservationAgeMonths(lastObs, now) ?? 0;
+      const lastError = this.lastErrors.get(id);
+      const status: CacheStatus = cached
+        ? this.resolveStatus(cached, id)
+        : lastError
+        ? 'error'
+        : 'embedded_historical';
+      return {
+        id,
+        shortName: meta.shortName || meta.name,
+        lastObservationDate: lastObs,
+        ageMonths,
+        status,
+        supportsLiveSync,
+        lastError,
+      };
+    });
+  }
+
   setNasaPowerLocation(loc: GeoLocation) {
     this.nasaPowerProvider.setLocation(loc);
   }
@@ -883,7 +970,47 @@ class DatasetService {
     this.liveFetchedIds.clear();
     this.lastErrors.clear();
     await dbService.clearCache();
+    this.notifyListeners();
   }
+}
+
+export function getObservationAgeMonths(
+  obsDate: string | undefined,
+  now: Date = new Date()
+): number | null {
+  if (!obsDate) return null;
+  const nowYear = now.getUTCFullYear();
+  const nowMonth = now.getUTCMonth() + 1;
+
+  const ymMatch = obsDate.match(/^(\d{4})-(\d{2})/);
+  if (ymMatch) {
+    const y = parseInt(ymMatch[1], 10);
+    const m = parseInt(ymMatch[2], 10);
+    return Math.max(0, (nowYear - y) * 12 + (nowMonth - m));
+  }
+
+  const yMatch = obsDate.match(/^(\d{4})$/);
+  if (yMatch) {
+    const y = parseInt(yMatch[1], 10);
+    if (y >= nowYear) return 0;
+    return Math.max(0, (nowYear - y) * 12 + (nowMonth - 12));
+  }
+
+  return null;
+}
+
+export function formatObservationAge(months: number, language: 'fr' | 'en'): string {
+  if (months <= 0) {
+    return language === 'en' ? 'this month' : 'ce mois-ci';
+  }
+  if (months === 1) {
+    return language === 'en' ? '1 month' : '1 mois';
+  }
+  if (months >= 24 && months % 12 === 0) {
+    const yrs = months / 12;
+    return language === 'en' ? `${months} months (${yrs} yrs)` : `${months} mois (${yrs} ans)`;
+  }
+  return language === 'en' ? `${months} months` : `${months} mois`;
 }
 
 export const datasetService = new DatasetService();

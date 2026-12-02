@@ -48,6 +48,7 @@ import {
 } from '../src/api/adapters/gistemp';
 import { parseLisirdTsisDailyToAnnual } from '../src/api/adapters/lisird';
 import { validateClimateUpstreamUrl } from '../server';
+import { getObservationAgeMonths, formatObservationAge } from '../src/services/dataset-service';
 
 describe('Baseline Datasets & Scientific Formatters', () => {
   it('loads NOAA Mauna Loa dataset with over 800 continuous monthly points', () => {
@@ -433,5 +434,19 @@ describe('Baseline Datasets & Scientific Formatters', () => {
     expect(() => validateClimateUpstreamUrl('https://169.254.169.254/latest/meta-data/')).toThrow();
     expect(() => validateClimateUpstreamUrl('https://localhost:3000/api/health')).toThrow();
     expect(() => validateClimateUpstreamUrl('https://evil.example.com/payload.csv')).toThrow();
+  });
+
+  it('computes accurate observation age in months for monthly and annual datasets', () => {
+    const refNow = new Date('2026-12-02T12:00:00Z');
+    expect(getObservationAgeMonths('2026-10', refNow)).toBe(2);
+    expect(getObservationAgeMonths('2026-07', refNow)).toBe(5);
+    expect(getObservationAgeMonths('2025-12', refNow)).toBe(12);
+    expect(getObservationAgeMonths('2025', refNow)).toBe(12);
+    expect(getObservationAgeMonths('2024', refNow)).toBe(24);
+    expect(getObservationAgeMonths('2026', refNow)).toBe(0);
+
+    expect(formatObservationAge(5, 'fr')).toBe('5 mois');
+    expect(formatObservationAge(24, 'fr')).toBe('24 mois (2 ans)');
+    expect(formatObservationAge(12, 'en')).toBe('12 months');
   });
 });

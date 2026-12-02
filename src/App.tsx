@@ -9,6 +9,7 @@ import { Header, NavTab } from './components/common/Header';
 import { ToolIconBar } from './components/common/ToolIconBar';
 import { Footer } from './components/common/Footer';
 import { OfflineIndicator } from './components/common/OfflineIndicator';
+import { DataFreshnessBanner } from './components/common/DataFreshnessBanner';
 import { HamburgerMenuDrawer } from './components/common/HamburgerMenuDrawer';
 import { SystemSettingsModal } from './components/common/SystemSettingsModal';
 import { LegalOnboardingModal } from './components/common/LegalOnboardingModal';
@@ -61,6 +62,10 @@ export function ClimatOSCOPEApp() {
 
         {/* Main Content Viewport */}
         <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-8 pb-16">
+          <DataFreshnessBanner
+            currentTab={currentTab}
+            onNavigateSources={() => setCurrentTab('sources')}
+          />
           <AnimatePresence mode="wait">
             <motion.div
               key={currentTab}

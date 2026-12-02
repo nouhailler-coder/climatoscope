@@ -78,11 +78,12 @@ define(['./workbox-16ad23c7'], (function (workbox) { 'use strict';
    */
   workbox.precacheAndRoute([{
     "url": "index.html",
-    "revision": "0.1uchas8ci7"
+    "revision": "0.rumsnae7vk"
   }], {});
   workbox.cleanupOutdatedCaches();
   workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("index.html"), {
-    allowlist: [/^\/$/]
+    allowlist: [/^\/$/],
+    denylist: [/^\/api\//]
   }));
   workbox.registerRoute(/^https:\/\/power\.larc\.nasa\.gov\/.*/i, new workbox.StaleWhileRevalidate({
     "cacheName": "nasa-power-cache",

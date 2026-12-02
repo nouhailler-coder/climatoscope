@@ -1,8 +1,8 @@
 /**
  * ClimatOSCOPE — Unified Upstream Climate Fetch Transport
  * Routes browser requests through the same-origin /api/climate-proxy Express endpoint
- * to bypass third-party CORS restrictions, with clean direct-fetch fallback when
- * running outside the Express server (e.g., tests or static preview).
+ * to bypass third-party CORS restrictions, with direct-fetch fallback only when the
+ * backend proxy is not mounted (e.g. static preview or unit tests).
  */
 
 export interface FetchUpstreamOptions {
@@ -17,7 +17,7 @@ async function fetchWithTimeout(
   headers?: Record<string, string>
 ): Promise<Response> {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  const timeoutId = setTimeout(() => controller.abort(new Error(`Request timed out after ${timeoutMs}ms`)), timeoutMs);
   try {
     return await fetch(targetUrl, {
       signal: controller.signal,
@@ -32,7 +32,10 @@ export async function fetchClimateUpstream(
   url: string,
   options?: FetchUpstreamOptions
 ): Promise<Response> {
-  const timeoutMs = options?.timeoutMs ?? 8000;
+  const directTimeoutMs = options?.timeoutMs ?? 10000;
+  // Give the browser proxy call more time than the server's 9s upstream timeout so server errors propagate cleanly
+  const proxyTimeoutMs = Math.max(directTimeoutMs, 15000);
+
   const canUseBrowserProxy =
     typeof window !== 'undefined' &&
     typeof window.location !== 'undefined' &&
@@ -44,19 +47,23 @@ export async function fetchClimateUpstream(
     const proxyUrl = `/api/climate-proxy?url=${encodeURIComponent(url)}${refreshParam}`;
 
     try {
-      const proxyResponse = await fetchWithTimeout(proxyUrl, timeoutMs, {
+      const proxyResponse = await fetchWithTimeout(proxyUrl, proxyTimeoutMs, {
         Accept: options?.headers?.Accept || 'text/plain, text/csv, application/json;q=0.9, */*;q=0.5',
       });
       const ct = (proxyResponse.headers.get('content-type') || '').toLowerCase();
 
-      // If Vite/PWA returned SPA HTML instead of our Express JSON/data proxy, fall back to direct fetch
-      if (!ct.includes('text/html')) {
+      // If Express proxy answered (not an HTML SPA fallback), return its response directly
+      if (!ct.includes('text/html') && proxyResponse.status !== 405) {
         return proxyResponse;
       }
-    } catch {
-      // Proxy endpoint unreachable in current environment — fall back to direct fetch below
+    } catch (err) {
+      // If our proxy request itself timed out, do not silently trigger a CORS-blocked direct fetch
+      if ((err as Error)?.name === 'AbortError') {
+        throw err;
+      }
+      // Proxy endpoint unreachable in static environment — fall back to direct fetch below
     }
   }
 
-  return fetchWithTimeout(url, timeoutMs, options?.headers);
+  return fetchWithTimeout(url, directTimeoutMs, options?.headers);
 }

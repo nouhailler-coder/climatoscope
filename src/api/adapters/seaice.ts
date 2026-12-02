@@ -199,7 +199,7 @@ async function fetchNsidcSeries(
   for (const url of urls) {
     try {
       const response = await fetchClimateUpstream(url, {
-        timeoutMs: 8000,
+        timeoutMs: 12000,
         forceRefresh,
       });
 
@@ -254,8 +254,6 @@ export class SeaIceProvider extends BaseDataProvider {
     const urls = [
       'https://noaadata.apps.nsidc.org/NOAA/G02135/north/monthly/data/N_09_extent_v4.0.csv',
       'https://masie_web.apps.nsidc.org/pub/DATASETS/NOAA/G02135/north/monthly/data/N_09_extent_v4.0.csv',
-      'https://noaadata.apps.nsidc.org/NOAA/G02135/north/monthly/data/N_09_extent_v3.0.csv',
-      'https://masie_web.apps.nsidc.org/pub/DATASETS/NOAA/G02135/north/monthly/data/N_09_extent_v3.0.csv',
     ];
     return fetchNsidcSeries(
       urls,
@@ -277,8 +275,6 @@ export class SeaIceProvider extends BaseDataProvider {
     const urls = [
       'https://noaadata.apps.nsidc.org/NOAA/G02135/south/monthly/data/S_02_extent_v4.0.csv',
       'https://masie_web.apps.nsidc.org/pub/DATASETS/NOAA/G02135/south/monthly/data/S_02_extent_v4.0.csv',
-      'https://noaadata.apps.nsidc.org/NOAA/G02135/south/monthly/data/S_02_extent_v3.0.csv',
-      'https://masie_web.apps.nsidc.org/pub/DATASETS/NOAA/G02135/south/monthly/data/S_02_extent_v3.0.csv',
     ];
     return fetchNsidcSeries(
       urls,
@@ -300,8 +296,6 @@ export class SeaIceProvider extends BaseDataProvider {
     const urls = [
       'https://noaadata.apps.nsidc.org/NOAA/G02135/north/monthly/data/N_03_extent_v4.0.csv',
       'https://masie_web.apps.nsidc.org/pub/DATASETS/NOAA/G02135/north/monthly/data/N_03_extent_v4.0.csv',
-      'https://noaadata.apps.nsidc.org/NOAA/G02135/north/monthly/data/N_03_extent_v3.0.csv',
-      'https://masie_web.apps.nsidc.org/pub/DATASETS/NOAA/G02135/north/monthly/data/N_03_extent_v3.0.csv',
     ];
     return fetchNsidcSeries(
       urls,

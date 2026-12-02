@@ -57,7 +57,18 @@ export class ArgoProvider extends BaseDataProvider {
         }
       }
 
-      if (points.length > 30) return points;
+      if (points.length >= 15) {
+        const merged = new Map<string, TimeSeriesPoint>();
+        for (const basePt of getArgoOhc2000mData()) {
+          merged.set(basePt.timestamp, basePt);
+        }
+        for (const livePt of points) {
+          merged.set(livePt.timestamp, livePt);
+        }
+        return Array.from(merged.values()).sort(
+          (a, b) => parseInt(a.timestamp, 10) - parseInt(b.timestamp, 10)
+        );
+      }
       throw new Error('Données OHC incomplètes');
     } catch (err) {
       throw new Error(`Échec du téléchargement NOAA/Argo OHC: ${(err as Error).message}`);
