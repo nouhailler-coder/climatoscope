@@ -188,6 +188,7 @@ export const Co2Page: React.FC = () => {
   return (
     <div className="space-y-8">
       <PageHeader
+        visualId="co2"
         category={tr('Atmosphère & Surface', 'Atmosphere & Surface')}
         title={tr('Gaz à effet de serre', 'Greenhouse gases')}
         description={tr(

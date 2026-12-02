@@ -9,11 +9,12 @@ import {
   CartesianGrid,
   ReferenceLine,
 } from 'recharts';
-import { ArrowRight, ExternalLink } from 'lucide-react';
+import { ArrowRight, ExternalLink, FileText } from 'lucide-react';
 import { NavTab } from '../components/common/Header';
 import { ClimatoscopeLogo } from '../components/common/ClimatoscopeLogo';
 import { ContextualBanner } from '../components/common/ContextualBanner';
 import { HelpTooltip } from '../components/common/HelpTooltip';
+import { PageVisualPlate } from '../components/common/PageVisualPlate';
 import { useDataset } from '../hooks/useDataset';
 import { calculateSeaIceTrend } from '../analysis/math';
 import { formatScientificValue, formatAnomaly, formatYearOrMonth } from '../utils/formatters';
@@ -211,6 +212,25 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
               'Global temperatures, greenhouse gases, ocean heat, polar sea ice, and satellite radiation budgets: every series preserves its physical unit, baseline period, and verifiable provenance.'
             )}
           </p>
+          <div className="pt-1 flex flex-wrap items-center gap-4 text-xs font-medium">
+            <button
+              type="button"
+              onClick={() => onNavigate('docs')}
+              className="inline-flex items-center gap-1.5 text-[#365C4A] dark:text-[#8CAE96] hover:underline cursor-pointer"
+            >
+              <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{tr('Documentation de l’application', 'Application Documentation')}</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('encyclopedia')}
+              className="inline-flex items-center gap-1.5 text-[#526059] dark:text-[#B8C4BD] hover:text-[#365C4A] dark:hover:text-[#8CAE96] hover:underline cursor-pointer"
+            >
+              <span>{tr('Encyclopédie du climat', 'Climate Encyclopedia')}</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         {/* Discreet Atmospheric / Terrestrial Horizon Illustration */}
@@ -277,8 +297,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
         defaultOpen={true}
         title={tr('Observatoire général ClimatOSCOPE', 'ClimatOSCOPE General Observatory')}
         howItWorks={tr(
-          'Cliquez sur l’une des 4 cartes d’indicateurs pour ouvrir son module détaillé, utilisez les onglets du graphique pour basculer de courbe, ou ouvrez le menu Hamburger (≡) pour parcourir les 13 outils classés par thème.',
-          'Click any of the 4 indicator cards to open its detailed module, use the chart tabs to switch curves, or open the Hamburger menu (≡) to browse all 13 tools by theme.'
+          'Cliquez sur l’une des 4 cartes d’indicateurs pour ouvrir son module détaillé, utilisez les onglets du graphique pour basculer de courbe, ou ouvrez le menu Hamburger (≡) pour parcourir les 14 outils et l’Encyclopédie classés par thème.',
+          'Click any of the 4 indicator cards to open its detailed module, use the chart tabs to switch curves, or open the Hamburger menu (≡) to browse all 14 tools and the Encyclopedia by theme.'
         )}
         summary={tr(
           'Vue synthétique des 4 marqueurs cardinaux du système climatique : température de surface, CO₂ atmosphérique, chaleur océanique et banquise arctique.',
@@ -579,8 +599,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
         <SectionHeader
           title={tr('Exploration thématique', 'Thematic exploration')}
           subtitle={tr(
-            'Accédez aux 14 modules scientifiques regroupés par domaine physique et outils d’analyse.',
-            'Access all 14 scientific modules grouped by physical domain and analytical tools.'
+            'Accédez aux 16 modules scientifiques, documentaires et encyclopédiques regroupés par domaine physique et outils d’analyse.',
+            'Access all 16 scientific, documentation, and encyclopedia modules grouped by physical domain and analytical tools.'
           )}
         />
 
@@ -599,20 +619,23 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
                 </p>
               </div>
 
-              <div className="space-y-1.5 pt-2 border-t border-[#F0F3EF] dark:border-[#26302B]">
+              <div className="space-y-2 pt-2 border-t border-[#F0F3EF] dark:border-[#26302B]">
                 {category.items.map((item) => (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => onNavigate(item.id)}
-                    className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-left bg-[#F7F8F5] dark:bg-[#171E1B] hover:bg-[#EAF2EE] dark:hover:bg-[#23322A] text-[#26352F] dark:text-[#EDF1EE] transition-colors cursor-pointer group"
+                    className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl text-left bg-[#F7F8F5] dark:bg-[#171E1B] hover:bg-[#EAF2EE] dark:hover:bg-[#23322A] text-[#26352F] dark:text-[#EDF1EE] transition-colors cursor-pointer group"
                   >
-                    <div className="min-w-0">
-                      <div className="text-xs font-medium truncate group-hover:text-[#365C4A] dark:group-hover:text-[#8CAE96]">
-                        {item.label}
-                      </div>
-                      <div className="text-[11px] text-[#78847D] dark:text-[#98A59E] truncate">
-                        {item.institutions}
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <PageVisualPlate tabId={item.id} variant="thumbnail" />
+                      <div className="min-w-0">
+                        <div className="text-xs font-medium truncate group-hover:text-[#365C4A] dark:group-hover:text-[#8CAE96]">
+                          {item.label}
+                        </div>
+                        <div className="text-[11px] text-[#78847D] dark:text-[#98A59E] truncate">
+                          {item.institutions}
+                        </div>
                       </div>
                     </div>
                     <ArrowRight

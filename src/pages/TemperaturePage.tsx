@@ -164,6 +164,7 @@ export const TemperaturePage: React.FC = () => {
   return (
     <div className="space-y-8">
       <PageHeader
+        visualId="temperature"
         category={tr('Atmosphère & Surface', 'Atmosphere & Surface')}
         title={tr('Température globale', 'Global temperature')}
         description={tr(

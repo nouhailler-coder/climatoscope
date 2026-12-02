@@ -81,6 +81,7 @@ export const SourcesPage: React.FC = () => {
   return (
     <div className="space-y-8">
       <PageHeader
+        visualId="sources"
         category={tr('Outils & Données', 'Tools & Data')}
         title={tr('Sources & traçabilité scientifique', 'Sources & Scientific Provenance')}
         description={tr(

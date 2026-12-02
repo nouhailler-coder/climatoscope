@@ -116,6 +116,7 @@ export const NasaPowerPage: React.FC = () => {
   return (
     <div className="space-y-8">
       <PageHeader
+        visualId="power"
         category={tr('Outils & Données', 'Tools & Data')}
         title={tr(
           'Rayonnement solaire au sol (NASA POWER)',

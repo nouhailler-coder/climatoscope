@@ -18,6 +18,7 @@ import { useLanguage } from '../../context/LanguageContext';
 interface LegalOnboardingModalProps {
   forceOpen?: boolean;
   onClose?: () => void;
+  onOpenDocs?: () => void;
 }
 
 const STORAGE_KEY_ONBOARDING = 'climatoscope_onboarding_v2_accepted';
@@ -26,6 +27,7 @@ const STORAGE_KEY_LEGACY_LEGAL = 'climatoscope_legal_accepted';
 export const LegalOnboardingModal: React.FC<LegalOnboardingModalProps> = ({
   forceOpen = false,
   onClose,
+  onOpenDocs,
 }) => {
   const { tr } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
@@ -167,8 +169,8 @@ export const LegalOnboardingModal: React.FC<LegalOnboardingModalProps> = ({
                 </div>
                 <p className="text-xs text-[#78847D] dark:text-[#98A59E]">
                   {tr(
-                    'Utilisez le bouton menu en haut à gauche pour parcourir les 13 modules scientifiques classés par thème (Températures, Atmosphère, Océans, Soleil, Volcanisme, Outils).',
-                    'Use the top-left menu button to browse all 13 scientific modules organized by theme (Temperatures, Atmosphere, Oceans, Solar, Volcanism, Tools).'
+                    'Utilisez le bouton menu en haut à gauche ou la barre d’icônes pour parcourir les 16 modules scientifiques, l’Encyclopédie et la Documentation classés par thème.',
+                    'Use the top-left menu button or quick icon bar to browse all 16 scientific modules, the Encyclopedia, and Documentation organized by theme.'
                   )}
                 </p>
               </div>
@@ -349,12 +351,27 @@ export const LegalOnboardingModal: React.FC<LegalOnboardingModalProps> = ({
         <div className="p-4 sm:p-5 border-t border-[#E7EBE6] dark:border-[#2B3530] bg-[#F7F8F5] dark:bg-[#181F1C] flex flex-col sm:flex-row items-center justify-between gap-3">
           {step === 1 ? (
             <>
-              <span className="text-xs text-[#78847D] dark:text-[#98A59E] text-center sm:text-left">
-                {tr(
-                  'Étape 1 sur 2 — Prise en main de l’interface',
-                  'Step 1 of 2 — Interface overview'
+              <div className="flex flex-wrap items-center gap-3 justify-center sm:justify-start">
+                <span className="text-xs text-[#78847D] dark:text-[#98A59E]">
+                  {tr(
+                    'Étape 1 sur 2 — Prise en main de l’interface',
+                    'Step 1 of 2 — Interface overview'
+                  )}
+                </span>
+                {onOpenDocs && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleAccept();
+                      onOpenDocs();
+                    }}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-[#365C4A] dark:text-[#8CAE96] hover:underline cursor-pointer"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{tr('Ouvrir la documentation', 'Open documentation')}</span>
+                  </button>
                 )}
-              </span>
+              </div>
               <button
                 type="button"
                 onClick={() => setStep(2)}

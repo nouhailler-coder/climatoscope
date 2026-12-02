@@ -40,6 +40,7 @@ export const SolarPage: React.FC = () => {
   return (
     <div className="space-y-8">
       <PageHeader
+        visualId="solar"
         category={tr('Forçages Radiatifs', 'Radiative Forcings')}
         title={tr('Soleil & activité solaire', 'Sun & solar activity')}
         description={tr(

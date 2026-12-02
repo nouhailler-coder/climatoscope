@@ -248,6 +248,7 @@ export const SeaIcePage: React.FC = () => {
   return (
     <div className="space-y-8">
       <PageHeader
+        visualId="ice"
         category={tr('Océans & Cryosphère', 'Oceans & Cryosphere')}
         title={tr('Cryosphère & Banquise polaire', 'Cryosphere & Polar Sea Ice')}
         description={tr(

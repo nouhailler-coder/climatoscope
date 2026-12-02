@@ -111,6 +111,7 @@ export const ZonalPage: React.FC = () => {
   return (
     <div className="space-y-8">
       <PageHeader
+        visualId="zonal"
         category={tr('Atmosphère & Surface', 'Atmosphere & Surface')}
         title={tr('Réanalyses ERA5 & Amplification polaire', 'ERA5 Reanalysis & Polar Amplification')}
         description={tr(

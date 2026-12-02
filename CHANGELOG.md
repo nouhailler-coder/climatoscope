@@ -7,7 +7,12 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ## [0.8.0] - 2026-12-02
 
-### ✨ Refonte UX/UI, Onboarding Contextuel & PWA Complète
+### ✨ Refonte UX/UI, Encyclopédie du Climat & PWA Complète
+
+- **📚 Encyclopédie Complète du Climat (`EncyclopediaPage` & `encyclopedia.ts`) :**
+  - Ajout d'une encyclopédie bilingue FR/EN structurée en **7 domaines scientifiques** et **21 dossiers approfondis** (lois radiatives de Stefan-Boltzmann, spectroscopie infrarouge, cycle du carbone, vapeur d'eau & aérosols, OHC/AMOC/albédo, sensibilité climatique ECS/TCR, carottes glaciaires, cycles de Milankovitch, volcanisme, homogénéisation & réanalyses ERA5, corrélation vs causalité).
+  - Explorateur SVG interactif du **bilan radiatif terrestre** ($\text{W/m}^2$ et déséquilibre EEI), explorateur des **échelles temporelles** du climat, **glossaire scientifique A–Z** (20 définitions), suivi de lecture local et **quiz d'auto-évaluation** (8 questions corrigées).
+  - Passerelles directes entre chaque dossier et les modules de mesures en direct de ClimatOSCOPE, accessibles depuis l'en-tête, la barre d'outils rapide, le menu Hamburger et le pied de page.
 
 - **🎨 Refonte Éditoriale *Light Scientific* & Thème Sombre :**
   - Adoption d'une identité visuelle claire et apaisée (*Light Scientific* : `#F7F8F5`, `#FFFFFF`, vert forêt `#365C4A`, vert sauge `#789681`, bleu scientifique `#719DB5`, terracotta douce) privilégiant la lisibilité scientifique.

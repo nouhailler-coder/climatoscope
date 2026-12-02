@@ -50,7 +50,8 @@
 | 🍔 **Menu Hamburger Catégorisé** | Tiroir latéral structuré par thématique scientifique + barre d'icônes d'accès rapide sous l'en-tête. |
 | 🔄 **Auto-Actualisation Silencieuse** | Détection régulière et installation automatique en arrière-plan via Service Worker (`SKIP_WAITING`) et manifeste `/version.json`. |
 | 📲 **Bouton « Installer l'application »** | Accès permanent dans l'en-tête et le menu pour installer ClimatOSCOPE sur mobile (iOS/Android) ou ordinateur en un geste. |
-| 🧭 **Onboarding & Infobulles Partout** | Accueil en 2 étapes avec clause de non-responsabilité + bandeau contextuel et infobulles `?` sur **chacun des 14 écrans**. |
+| 🧭 **Onboarding & Infobulles Partout** | Accueil en 2 étapes avec clause de non-responsabilité + bandeau contextuel et infobulles `?` sur **chacun des 15 écrans**. |
+| 📚 **Encyclopédie Complète du Climat** | 21 dossiers scientifiques en 7 domaines, bilan radiatif interactif SVG, échelles temporelles, glossaire A–Z et quiz d'auto-évaluation. |
 | 🌐 **Bilingue Français / Anglais** | Traduction intégrale de l'interface, des graphiques, des métadonnées et des guides pédagogiques. |
 | 📡 **Architecture Offline-First** | Persistance locale via **IndexedDB** et mise en cache Workbox pour consulter toutes les séries même hors ligne. |
 
@@ -130,6 +131,7 @@ Accessible via l'icône <kbd>⚙️</kbd> dans l'en-tête ou depuis le menu Hamb
 | 🌐 **Océans & Cryosphère** | **Bilan radiatif CERES** | NASA Langley CERES EBAF (TOA Net, OLR, Albédo) |
 | ⚖️ **Outils & Méthode** | **Comparateur multi-séries** | Z-Score, Indice 100, Pearson r, nuage de dispersion |
 | 📚 **Outils & Méthode** | **Sources & traçabilité** | Registre Open Data, filtres de provenance & cache IndexedDB |
+| 📚 **Outils & Méthode** | **Encyclopédie du climat** | 21 dossiers (7 domaines), bilan radiatif SVG, glossaire & quiz |
 | 📖 **Outils & Méthode** | **Comprendre les graphiques** | 11 fiches épistémologiques (anomalies, forçage, causalité) |
 
 ---

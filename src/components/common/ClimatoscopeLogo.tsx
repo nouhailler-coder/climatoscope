@@ -5,6 +5,7 @@ interface LogoProps {
   className?: string;
   size?: 'sm' | 'md' | 'lg';
   showText?: boolean;
+  showSubtitle?: boolean;
   versionBadge?: boolean;
 }
 
@@ -12,6 +13,7 @@ export const ClimatoscopeLogo: React.FC<LogoProps> = ({
   className = '',
   size = 'md',
   showText = true,
+  showSubtitle = true,
 }) => {
   const { tr } = useLanguage();
   const iconSizes = {
@@ -27,7 +29,7 @@ export const ClimatoscopeLogo: React.FC<LogoProps> = ({
   };
 
   return (
-    <div className={`inline-flex items-center gap-3 select-none ${className}`}>
+    <div className={`inline-flex items-center gap-2.5 select-none shrink-0 ${className}`}>
       <div
         className={`${iconSizes[size]} rounded-xl bg-[#F0F3EF] dark:bg-[#1D2522] border border-[#DCE2DB] dark:border-[#2E3A34] flex items-center justify-center shrink-0`}
       >
@@ -73,12 +75,14 @@ export const ClimatoscopeLogo: React.FC<LogoProps> = ({
 
       {showText && (
         <div className="flex flex-col leading-tight">
-          <span className={`${textSizes[size]} font-serif font-semibold tracking-tight text-[#26352F] dark:text-[#EDF1EE]`}>
+          <span className={`${textSizes[size]} font-serif font-semibold tracking-tight whitespace-nowrap text-[#26352F] dark:text-[#EDF1EE]`}>
             Climat<span className="text-[#365C4A] dark:text-[#8CAE96]">OSCOPE</span>
           </span>
-          <span className="text-[11px] text-[#78847D] dark:text-[#98A59E] hidden sm:block">
-            {tr('Observatoire des données climatiques', 'Open climate data observatory')}
-          </span>
+          {showSubtitle && (
+            <span className="text-[11px] text-[#78847D] dark:text-[#98A59E] hidden sm:block whitespace-nowrap">
+              {tr('Observatoire des données climatiques', 'Open climate data observatory')}
+            </span>
+          )}
         </div>
       )}
     </div>

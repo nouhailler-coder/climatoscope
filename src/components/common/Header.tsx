@@ -14,6 +14,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { ClimatoscopeLogo } from './ClimatoscopeLogo';
 import { PWAInstallButton } from './PWAInstallButton';
+import { PageVisualPlate } from './PageVisualPlate';
 import { getLocalizedNavCategories } from '../../data/navigation';
 
 export type NavTab =
@@ -30,7 +31,9 @@ export type NavTab =
   | 'power'
   | 'comparator'
   | 'sources'
-  | 'guide';
+  | 'guide'
+  | 'encyclopedia'
+  | 'docs';
 
 interface HeaderProps {
   currentTab: NavTab;
@@ -79,6 +82,7 @@ export const Header: React.FC<HeaderProps> = ({
     { id: 'temperature', label: tr('Températures', 'Temperatures') },
     { id: 'co2', label: tr('CO₂ & GES', 'CO₂ & GHG') },
     { id: 'comparator', label: tr('Comparateur', 'Comparator') },
+    { id: 'encyclopedia', label: tr('Encyclopédie', 'Encyclopedia') },
   ];
 
   const localizedCategories = getLocalizedNavCategories(language);
@@ -104,13 +108,13 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header className="sticky top-0 z-40 bg-[#F7F8F5]/92 dark:bg-[#111614]/92 backdrop-blur-md border-b border-[#E7EBE6] dark:border-[#2B3530] transition-colors">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-        {/* Left: Categorized Hamburger Menu Trigger + Brand */}
-        <div className="flex items-center gap-3 min-w-0">
+      <div className="max-w-7xl mx-auto px-3 sm:px-5 xl:px-6 h-16 flex items-center justify-between gap-2 xl:gap-6">
+        {/* Left: Categorized Hamburger Menu Trigger + Single-Line Brand */}
+        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
           <button
             type="button"
             onClick={onOpenHamburger}
-            className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] text-[#26352F] dark:text-[#EDF1EE] hover:bg-[#F0F3EF] dark:hover:bg-[#25302B] hover:border-[#789681] transition-colors cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] text-[#26352F] dark:text-[#EDF1EE] hover:bg-[#F0F3EF] dark:hover:bg-[#25302B] hover:border-[#789681] transition-colors cursor-pointer shrink-0"
             title={tr('Menu par catégories', 'Categorized menu')}
             aria-label={tr('Ouvrir le menu par catégories', 'Open categorized navigation menu')}
           >
@@ -120,15 +124,19 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={() => onSelectTab('dashboard')}
-            className="flex items-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#365C4A] rounded-lg"
+            className="flex items-center shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#365C4A] rounded-lg"
             aria-label={tr("Retour à l'observatoire", 'Back to observatory')}
           >
-            <ClimatoscopeLogo size="sm" />
+            <ClimatoscopeLogo size="sm" showSubtitle={false} />
           </button>
         </div>
 
         {/* Center: Desktop Primary Navigation + Explorer Popover */}
-        <nav aria-label={tr('Navigation principale', 'Primary navigation')} className="hidden lg:flex items-center gap-1 relative" ref={explorerRef}>
+        <nav
+          aria-label={tr('Navigation principale', 'Primary navigation')}
+          className="hidden lg:flex items-center justify-center gap-0.5 xl:gap-1 relative shrink-0"
+          ref={explorerRef}
+        >
           {primaryLinks.map((link) => {
             const isActive = currentTab === link.id;
             return (
@@ -139,7 +147,7 @@ export const Header: React.FC<HeaderProps> = ({
                   onSelectTab(link.id);
                   setExplorerOpen(false);
                 }}
-                className={`px-3 py-2 rounded-lg text-sm whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                className={`px-2 py-1.5 xl:px-3 xl:py-2 rounded-lg text-[12.5px] xl:text-sm whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   isActive
                     ? 'font-medium text-[#365C4A] dark:text-[#8CAE96] bg-[#F0F3EF] dark:bg-[#1D2522]'
                     : 'text-[#526059] dark:text-[#A5B1AA] hover:text-[#26352F] dark:hover:text-[#EDF1EE] hover:bg-[#F0F3EF]/60 dark:hover:bg-[#1D2522]/60'
@@ -150,14 +158,14 @@ export const Header: React.FC<HeaderProps> = ({
             );
           })}
 
-          <div className="w-px h-4 bg-[#E7EBE6] dark:bg-[#2B3530] mx-1" aria-hidden="true" />
+          <div className="w-px h-4 bg-[#E7EBE6] dark:bg-[#2B3530] mx-0.5 xl:mx-1 shrink-0" aria-hidden="true" />
 
           <button
             type="button"
             onClick={() => setExplorerOpen((prev) => !prev)}
             aria-expanded={explorerOpen}
             aria-haspopup="true"
-            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1 px-2 py-1.5 xl:px-3 xl:py-2 rounded-lg text-[12.5px] xl:text-sm whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
               explorerOpen
                 ? 'font-medium text-[#FFFFFF] bg-[#365C4A] dark:bg-[#6FA186] dark:text-[#111614]'
                 : 'font-medium text-[#26352F] dark:text-[#EDF1EE] bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] hover:border-[#789681]'
@@ -165,7 +173,7 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <span>{tr('Explorer', 'Explore')}</span>
             <ChevronDown
-              className={`w-4 h-4 transition-transform duration-150 ${explorerOpen ? 'rotate-180' : ''}`}
+              className={`w-3.5 h-3.5 xl:w-4 xl:h-4 transition-transform duration-150 ${explorerOpen ? 'rotate-180' : ''}`}
               aria-hidden="true"
             />
           </button>
@@ -203,7 +211,7 @@ export const Header: React.FC<HeaderProps> = ({
                     )}
                   </div>
                   <span className="text-xs text-[#78847D] dark:text-[#98A59E]">
-                    {tr('14 modules scientifiques', '14 scientific modules')}
+                    {tr('16 modules scientifiques', '16 scientific modules')}
                   </span>
                 </div>
 
@@ -226,16 +234,19 @@ export const Header: React.FC<HeaderProps> = ({
                                 key={item.id}
                                 type="button"
                                 onClick={() => handleSelectFromExplorer(item.id)}
-                                className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-left transition-colors cursor-pointer group ${
+                                className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl text-left transition-colors cursor-pointer group ${
                                   isActive
                                     ? 'bg-[#EAF2EE] dark:bg-[#1D2E25] text-[#365C4A] dark:text-[#8CAE96]'
                                     : 'hover:bg-[#F7F8F5] dark:hover:bg-[#222B27] text-[#26352F] dark:text-[#EDF1EE]'
                                 }`}
                               >
-                                <div className="min-w-0">
-                                  <div className="text-xs font-medium truncate">{item.label}</div>
-                                  <div className="text-[11px] text-[#78847D] dark:text-[#98A59E] truncate">
-                                    {item.institutions}
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <PageVisualPlate tabId={item.id} variant="thumbnail" />
+                                  <div className="min-w-0">
+                                    <div className="text-xs font-medium truncate">{item.label}</div>
+                                    <div className="text-[11px] text-[#78847D] dark:text-[#98A59E] truncate">
+                                      {item.institutions}
+                                    </div>
                                   </div>
                                 </div>
                                 <ArrowUpRight
@@ -256,7 +267,7 @@ export const Header: React.FC<HeaderProps> = ({
         </nav>
 
         {/* Right: Secondary Controls */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 xl:gap-2 shrink-0">
           {/* Universal Install App CTA */}
           <PWAInstallButton onOpenInstallModal={onOpenInstall} />
 

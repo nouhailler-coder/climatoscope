@@ -251,8 +251,9 @@ export const HowToReadPage: React.FC = () => {
   const chapters = language === 'en' ? CHAPTERS_EN : CHAPTERS_FR;
 
   return (
-    <div className="space-y-8 max-w-3xl mx-auto">
+    <div className="space-y-8 max-w-4xl mx-auto">
       <PageHeader
+        visualId="guide"
         category={tr('Outils & Données', 'Tools & Data')}
         title={tr(
           'Comment lire les données climatiques ?',

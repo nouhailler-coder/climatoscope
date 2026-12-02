@@ -86,6 +86,7 @@ export const AerosolsPage: React.FC = () => {
   return (
     <div className="space-y-8">
       <PageHeader
+        visualId="aerosols"
         category={tr('Forçages Radiatifs', 'Radiative Forcings')}
         title={tr(
           'Aérosols troposphériques & Qualité de l’air',

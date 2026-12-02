@@ -51,6 +51,7 @@ export const ArgoPage: React.FC = () => {
   return (
     <div className="space-y-8">
       <PageHeader
+        visualId="ocean"
         category={tr('Océans & Cryosphère', 'Oceans & Cryosphere')}
         title={tr('Océans & Contenu thermique (Argo)', 'Oceans & Heat Content (Argo)')}
         description={tr(

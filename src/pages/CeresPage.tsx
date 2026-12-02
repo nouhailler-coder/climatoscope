@@ -58,6 +58,7 @@ export const CeresPage: React.FC = () => {
   return (
     <div className="space-y-8">
       <PageHeader
+        visualId="ceres"
         category={tr('Forçages Radiatifs', 'Radiative Forcings')}
         title={tr('Bilan radiatif CERES (TOA)', 'CERES Radiation Budget (TOA)')}
         description={tr(

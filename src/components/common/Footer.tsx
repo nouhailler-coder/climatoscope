@@ -42,6 +42,20 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenLegal }) => {
             <>
               <button
                 type="button"
+                onClick={() => onNavigate('docs')}
+                className="hover:text-[#365C4A] dark:hover:text-[#8CAE96] transition-colors cursor-pointer"
+              >
+                {tr('Documentation', 'Documentation')}
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('encyclopedia')}
+                className="hover:text-[#365C4A] dark:hover:text-[#8CAE96] transition-colors cursor-pointer"
+              >
+                {tr('Encyclopédie du climat', 'Climate Encyclopedia')}
+              </button>
+              <button
+                type="button"
                 onClick={() => onNavigate('sources')}
                 className="hover:text-[#365C4A] dark:hover:text-[#8CAE96] transition-colors cursor-pointer"
               >

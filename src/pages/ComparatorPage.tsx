@@ -399,6 +399,7 @@ export const ComparatorPage: React.FC = () => {
   return (
     <div className="space-y-8">
       <PageHeader
+        visualId="comparator"
         category={tr('Outils & Données', 'Tools & Data')}
         title={tr('Comparateur multi-séries', 'Multi-Series Comparator')}
         description={tr(

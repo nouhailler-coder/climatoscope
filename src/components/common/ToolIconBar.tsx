@@ -14,6 +14,8 @@ import {
   GitCompareArrows,
   Database,
   BookOpen,
+  Library,
+  FileText,
   type LucideIcon,
 } from 'lucide-react';
 import { NavTab } from './Header';
@@ -40,7 +42,9 @@ const TAB_ICONS: Record<NavTab, LucideIcon> = {
   volcano: Mountain,
   comparator: GitCompareArrows,
   sources: Database,
+  encyclopedia: Library,
   guide: BookOpen,
+  docs: FileText,
 };
 
 const ACCENT_ICON_STYLES: Record<MetricAccent, { idle: string; active: string }> = {
@@ -78,10 +82,20 @@ export const ToolIconBar: React.FC<ToolIconBarProps> = ({ currentTab, onSelectTa
   const { language, tr } = useLanguage();
   const flatModules = getLocalizedNavCategories(language).flatMap((category) => category.items);
   const observationModules = flatModules.filter(
-    (item) => item.id !== 'comparator' && item.id !== 'sources' && item.id !== 'guide'
+    (item) =>
+      item.id !== 'comparator' &&
+      item.id !== 'sources' &&
+      item.id !== 'guide' &&
+      item.id !== 'encyclopedia' &&
+      item.id !== 'docs'
   );
   const toolModules = flatModules.filter(
-    (item) => item.id === 'comparator' || item.id === 'sources' || item.id === 'guide'
+    (item) =>
+      item.id === 'comparator' ||
+      item.id === 'sources' ||
+      item.id === 'encyclopedia' ||
+      item.id === 'guide' ||
+      item.id === 'docs'
   );
 
   const renderTile = (
@@ -101,7 +115,7 @@ export const ToolIconBar: React.FC<ToolIconBarProps> = ({ currentTab, onSelectTa
         onClick={() => onSelectTab(id)}
         title={title}
         aria-current={isActive ? 'page' : undefined}
-        className={`flex flex-col items-center justify-center gap-1 px-2 py-1.5 rounded-xl min-w-[66px] lg:min-w-0 lg:flex-1 transition-all duration-150 cursor-pointer group shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#365C4A] ${
+        className={`flex flex-col items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl min-w-[68px] xl:flex-1 xl:min-w-fit transition-all duration-150 cursor-pointer group shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#365C4A] ${
           isActive
             ? 'bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#CEDCD3] dark:border-[#344A3E] shadow-[0_1px_3px_rgba(38,53,47,0.06)]'
             : 'border border-transparent hover:bg-[#FFFFFF]/80 dark:hover:bg-[#1D2522]/75 hover:border-[#E7EBE6] dark:hover:border-[#2B3530]'
@@ -134,7 +148,7 @@ export const ToolIconBar: React.FC<ToolIconBarProps> = ({ currentTab, onSelectTa
       aria-label={tr('Accès rapide aux outils et indicateurs', 'Quick access to tools and indicators')}
       className="bg-[#F0F3EF]/65 dark:bg-[#151B18]/90 border-b border-[#E7EBE6] dark:border-[#2B3530] transition-colors"
     >
-      <div className="max-w-6xl mx-auto px-3 sm:px-6 py-2 flex items-center gap-1 overflow-x-auto custom-scrollbar">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex items-center gap-1 overflow-x-auto custom-scrollbar">
         {renderTile(
           'dashboard',
           tr('Observatoire', 'Observatory'),

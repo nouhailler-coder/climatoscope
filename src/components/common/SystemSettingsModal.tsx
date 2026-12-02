@@ -16,6 +16,7 @@ import {
   Wifi,
   WifiOff,
   Languages,
+  FileText,
 } from 'lucide-react';
 import { useAutoUpdate } from '../../hooks/useAutoUpdate';
 import { useTheme } from '../../context/ThemeContext';
@@ -29,6 +30,7 @@ interface SystemSettingsModalProps {
   onClose: () => void;
   onOpenLegal: () => void;
   onOpenInstallModal: () => void;
+  onOpenDocs?: () => void;
 }
 
 export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
@@ -36,6 +38,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
   onClose,
   onOpenLegal,
   onOpenInstallModal,
+  onOpenDocs,
 }) => {
   const { isChecking, lastCheckDate, lastAutoInstallDate, checkForUpdates, forceUpdate } = useAutoUpdate();
   const { theme, toggleTheme } = useTheme();
@@ -396,9 +399,21 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
 
         {/* Footer */}
         <div className="p-4 border-t border-[#E7EBE6] dark:border-[#2B3530] bg-[#F7F8F5] dark:bg-[#181F1C] flex items-center justify-between gap-3">
-          <span className="text-xs text-[#78847D] dark:text-[#98A59E]">
-            {tr('Hébergement Cloudflare Pages', 'Hosted on Cloudflare Pages')}
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-[#78847D] dark:text-[#98A59E]">
+              {tr('Hébergement Cloudflare Pages', 'Hosted on Cloudflare Pages')}
+            </span>
+            {onOpenDocs && (
+              <button
+                type="button"
+                onClick={onOpenDocs}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#365C4A] dark:text-[#8CAE96] hover:underline cursor-pointer"
+              >
+                <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{tr('Documentation', 'Documentation')}</span>
+              </button>
+            )}
+          </div>
           <button
             type="button"
             onClick={onClose}

@@ -328,6 +328,7 @@ export const VolcanoPage: React.FC = () => {
   return (
     <div className="space-y-8">
       <PageHeader
+        visualId="volcano"
         category={tr('Forçages Radiatifs', 'Radiative Forcing')}
         title={tr(
           'Volcanisme & Aérosols stratosphériques',

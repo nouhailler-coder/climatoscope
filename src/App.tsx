@@ -30,6 +30,8 @@ import { NasaPowerPage } from './pages/NasaPowerPage';
 import { ComparatorPage } from './pages/ComparatorPage';
 import { SourcesPage } from './pages/SourcesPage';
 import { HowToReadPage } from './pages/HowToReadPage';
+import { EncyclopediaPage } from './pages/EncyclopediaPage';
+import { DocumentationPage } from './pages/DocumentationPage';
 
 export function ClimatOSCOPEApp() {
   const [currentTab, setCurrentTab] = useState<NavTab>('dashboard');
@@ -81,6 +83,15 @@ export function ClimatOSCOPEApp() {
               {currentTab === 'comparator' && <ComparatorPage />}
               {currentTab === 'sources' && <SourcesPage />}
               {currentTab === 'guide' && <HowToReadPage />}
+              {currentTab === 'encyclopedia' && <EncyclopediaPage onNavigate={setCurrentTab} />}
+              {currentTab === 'docs' && (
+                <DocumentationPage
+                  onNavigate={setCurrentTab}
+                  onOpenSettings={() => setIsSettingsOpen(true)}
+                  onOpenInstall={() => setIsInstallOpen(true)}
+                  onOpenLegal={() => setIsLegalOpen(true)}
+                />
+              )}
             </motion.div>
           </AnimatePresence>
         </main>
@@ -111,12 +122,20 @@ export function ClimatOSCOPEApp() {
           onClose={() => setIsSettingsOpen(false)}
           onOpenLegal={() => setIsLegalOpen(true)}
           onOpenInstallModal={() => setIsInstallOpen(true)}
+          onOpenDocs={() => {
+            setIsSettingsOpen(false);
+            setCurrentTab('docs');
+          }}
         />
 
         {/* Legal Mentions & Onboarding Disclaimer Modal */}
         <LegalOnboardingModal
           forceOpen={isLegalOpen}
           onClose={() => setIsLegalOpen(false)}
+          onOpenDocs={() => {
+            setIsLegalOpen(false);
+            setCurrentTab('docs');
+          }}
         />
 
         {/* PWA Install Instructions Modal */}

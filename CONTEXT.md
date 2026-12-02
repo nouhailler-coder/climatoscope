@@ -30,8 +30,8 @@
 - Traduction complète des pages, graphiques, unités, contrôles interactifs, métadonnées de datasets (`src/i18n/datasetTranslations.ts`), guides contextuels et modales système.
 
 ### 🍔 Navigation Structurée : Menu Hamburger + Barre d'Outils Rapide
-- **`NavDrawer` (Menu Hamburger) :** Tiroir latéral regroupant les **14 modules** en **6 catégories** (*Vue d'ensemble*, *Températures & Climat*, *Atmosphère & Gaz à Effet de Serre*, *Cycles Naturels & Énergie*, *Océans & Cryosphère*, *Outils & Méthode*), plus accès direct aux **Paramètres système**, au bouton **Installer l'application** et aux **Mentions légales**.
-- **`ToolIconBar` :** Ruban d'icônes visuelles placé sous l'en-tête permettant de basculer en un clic vers chacun des 14 modules sans perdre de vue les outils disponibles.
+- **`NavDrawer` (`HamburgerMenuDrawer`) :** Tiroir latéral regroupant les **15 modules** (dont l'Encyclopédie du climat) en **6 catégories** (*Températures & Climat*, *Atmosphère & Gaz à Effet de Serre*, *Soleil & Énergie*, *Océans & Cryosphère*, *Phénomènes naturels*, *Outils d'analyse et documentation*), plus accès direct aux **Paramètres système**, au bouton **Installer l'application** et aux **Mentions légales**.
+- **`ToolIconBar` :** Ruban d'icônes visuelles placé sous l'en-tête permettant de basculer en un clic vers chacun des 15 modules sans perdre de vue les outils disponibles.
 
 ### ⚙️ Paramètres Système & Mises à Jour Automatiques en Arrière-Plan
 - **Service centralisé (`src/services/update-service.ts`) :**
@@ -51,8 +51,13 @@
 - **Étape 1 (Bienvenue) :** Présentation visuelle du menu catégorisé, des mises à jour automatiques, du mode bilingue/thèmes et de la rigueur méthodologique.
 - **Étape 2 (Mentions légales) :** Clause expresse de non-responsabilité à la première personne précisant que l'auteur et éditeur n'est en aucun cas responsable des données fournies, de leur exactitude ou des décisions prises sur leur base, suivie de la liste transparente des organismes émetteurs.
 
+### 📚 Encyclopédie Complète du Climat (`src/pages/EncyclopediaPage.tsx` & `src/data/encyclopedia.ts`)
+- **21 dossiers thématiques en 7 domaines :** Fondamentaux du climat, Rayonnement & Bilan énergétique, Chimie atmosphérique & Gaz, Océans & Cryosphère, Rétroactions & Sensibilité, Paléoclimat & Éruptions, Mesures, Satellites & Épistémologie.
+- **Passerelles directes vers les données réelles :** Chaque dossier expose des formules physiques, des repères quantitatifs, un comparatif *Idée reçue vs Réalité physique*, le suivi de progression local et des boutons ouvrant directement les courbes correspondantes dans ClimatOSCOPE.
+- **Schémas interactifs, Glossaire A–Z & Quiz :** Explorateur SVG du bilan radiatif terrestre (flux en $\text{W/m}^2$ et EEI), comparateur d'échelles temporelles (14 jours à 100 000 ans), glossaire filtrable (20 concepts clés) et quiz d'auto-évaluation en 8 questions.
+
 ### 🧭 Onboarding Contextuel & Infobulles sur Tous les Écrans
-- **`ContextualBanner.tsx` :** Présent sur **la totalité des 14 pages** (y compris `DashboardPage`), dépliable via *« Comment fonctionne cet écran ? »* avec 4 rubriques :
+- **`ContextualBanner.tsx` :** Présent sur **la totalité des 15 pages** (y compris `DashboardPage` et `EncyclopediaPage`), dépliable via *« Comment fonctionne cet écran ? »* avec 4 rubriques :
   1. *Comment utiliser cet écran* (`howItWorks`) ;
   2. *Ce que mesure cet écran* (`summary`) ;
   3. *Source officielle & Méthode* (`sourceOrg`, `methodologyNote`) ;

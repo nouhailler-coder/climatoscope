@@ -18,6 +18,7 @@ import { NavTab } from './Header';
 import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { ClimatoscopeLogo } from './ClimatoscopeLogo';
+import { PageVisualPlate } from './PageVisualPlate';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { getLocalizedNavCategories, NAV_CATEGORIES } from '../../data/navigation';
@@ -191,15 +192,18 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
                               key={item.id}
                               type="button"
                               onClick={() => handleItemClick(item.id)}
-                              className={`w-full min-h-[44px] flex flex-col justify-center px-3.5 py-2.5 rounded-xl text-left transition-colors cursor-pointer ${
+                              className={`w-full min-h-[48px] flex items-center gap-3 px-3 py-2 rounded-xl text-left transition-colors cursor-pointer ${
                                 isActive
                                   ? 'bg-[#EAF2EE] dark:bg-[#1D2E25] text-[#365C4A] dark:text-[#8CAE96] font-medium'
                                   : 'hover:bg-[#FFFFFF] dark:hover:bg-[#1D2522] text-[#26352F] dark:text-[#EDF1EE]'
                               }`}
                             >
-                              <div className="text-sm font-medium">{item.label}</div>
-                              <div className="text-xs text-[#78847D] dark:text-[#98A59E] truncate">
-                                {item.institutions}
+                              <PageVisualPlate tabId={item.id} variant="thumbnail" />
+                              <div className="min-w-0">
+                                <div className="text-sm font-medium truncate">{item.label}</div>
+                                <div className="text-xs text-[#78847D] dark:text-[#98A59E] truncate">
+                                  {item.institutions}
+                                </div>
                               </div>
                             </button>
                           );
