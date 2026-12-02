@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  AlertCircle,
   Calculator,
   CheckCircle2,
   Clock,
@@ -462,12 +461,12 @@ export const SourcesPage: React.FC = () => {
                 </p>
 
                 {entry.lastError && (
-                  <div className="flex items-start gap-2 rounded-xl bg-[#F8EDE9] dark:bg-[#311E19] border border-[#E8CEC6] dark:border-[#54342B] px-3 py-2 text-xs text-[#A65339] dark:text-[#E5987F]">
-                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                  <div className="flex items-start gap-2 rounded-xl bg-[#FBF7EE] dark:bg-[#231E15] border border-[#E6DAC2] dark:border-[#423824] px-3 py-2 text-xs text-[#6E4F1D] dark:text-[#DFBE82]">
+                    <Clock className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                     <span>
                       {tr(
-                        `Flux distant temporairement indisponible (${entry.lastError}) — affichage des observations archivées vérifiées.`,
-                        `Upstream feed temporarily unavailable (${entry.lastError}) — displaying verified archived baseline.`
+                        `Rafraîchissement en direct momentanément indisponible (${entry.lastError}) — l’application reste pleinement utilisable avec les observations scientifiques archivées vérifiées.`,
+                        `Live refresh temporarily unavailable (${entry.lastError}) — the application remains fully usable with verified archived scientific observations.`
                       )}
                     </span>
                   </div>

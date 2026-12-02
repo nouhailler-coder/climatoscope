@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Clock, RefreshCw, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Clock, RefreshCw, X } from 'lucide-react';
 import { NavTab } from './Header';
 import {
-  CATALOG_DATASET_IDS,
   datasetService,
   formatObservationAge,
 } from '../../services/dataset-service';
@@ -53,13 +53,15 @@ const TAB_DATASET_MAP: Record<NavTab, string[]> = {
     'ocean-ohc-argo-2000m',
     'seaice-arctic-september-nsidc',
   ],
-  sources: CATALOG_DATASET_IDS,
+  // SourcesPage already displays full status cards and sync telemetry
+  sources: [],
   guide: [],
   encyclopedia: [],
   docs: [],
 };
 
 const STALE_AGE_THRESHOLD_MONTHS = 4;
+const AUTO_DISMISS_SECONDS = 10;
 
 export const DataFreshnessBanner: React.FC<DataFreshnessBannerProps> = ({
   currentTab,
@@ -70,6 +72,8 @@ export const DataFreshnessBanner: React.FC<DataFreshnessBannerProps> = ({
   const [retrying, setRetrying] = useState(false);
   const [dismissedTabs, setDismissedTabs] = useState<Record<string, boolean>>({});
   const [readyForTab, setReadyForTab] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(AUTO_DISMISS_SECONDS);
 
   useEffect(() => {
     void datasetService.hydrateFromDb();
@@ -79,10 +83,11 @@ export const DataFreshnessBanner: React.FC<DataFreshnessBannerProps> = ({
     return unsub;
   }, []);
 
-  // Short grace window on tab switch so fast 2026 live feeds do not briefly flash before resolving
+  // Wait briefly after tab navigation so fast 2026 live feeds resolve cleanly first
   useEffect(() => {
     setReadyForTab(false);
-    const timer = setTimeout(() => setReadyForTab(true), 450);
+    setSecondsLeft(AUTO_DISMISS_SECONDS);
+    const timer = setTimeout(() => setReadyForTab(true), 1200);
     return () => clearTimeout(timer);
   }, [currentTab]);
 
@@ -99,17 +104,36 @@ export const DataFreshnessBanner: React.FC<DataFreshnessBannerProps> = ({
       .filter(
         (item) =>
           item.ageMonths >= STALE_AGE_THRESHOLD_MONTHS ||
-          item.status === 'error' ||
           item.status === 'stale_cache' ||
           Boolean(item.lastError)
       )
       .sort((a, b) => b.ageMonths - a.ageMonths);
   }, [snapshot]);
 
+  const isVisible =
+    readyForTab &&
+    targetIds.length > 0 &&
+    outdatedItems.length > 0 &&
+    !dismissedTabs[currentTab];
+
+  // Auto-dismiss smoothly after AUTO_DISMISS_SECONDS (pauses while hovered or retrying)
+  useEffect(() => {
+    if (!isVisible || isHovered || retrying) return;
+    if (secondsLeft <= 0) {
+      setDismissedTabs((prev) => ({ ...prev, [currentTab]: true }));
+      return;
+    }
+    const timer = setTimeout(() => {
+      setSecondsLeft((s) => s - 1);
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [isVisible, isHovered, retrying, secondsLeft, currentTab]);
+
   const handleRetryLive = useCallback(async () => {
     const retryIds = outdatedItems.filter((item) => item.supportsLiveSync).map((i) => i.id);
     if (retryIds.length === 0 || retrying) return;
     setRetrying(true);
+    setSecondsLeft(AUTO_DISMISS_SECONDS);
     try {
       await Promise.allSettled(retryIds.map((id) => datasetService.getDataset(id, true)));
     } finally {
@@ -117,53 +141,33 @@ export const DataFreshnessBanner: React.FC<DataFreshnessBannerProps> = ({
     }
   }, [outdatedItems, retrying]);
 
-  if (!readyForTab || targetIds.length === 0 || outdatedItems.length === 0 || dismissedTabs[currentTab]) {
-    return null;
-  }
-
-  const hasNetworkError = outdatedItems.some(
-    (item) => item.status === 'error' || Boolean(item.lastError)
-  );
+  const hasNetworkFallback = outdatedItems.some((item) => Boolean(item.lastError));
   const canRetryAny = outdatedItems.some((item) => item.supportsLiveSync);
-  const maxAge = outdatedItems[0].ageMonths;
+  const maxAge = outdatedItems[0]?.ageMonths ?? 0;
   const maxAgeLabel = formatObservationAge(maxAge, language);
 
   let headline = '';
-  let detail = '';
+  let explanation = '';
 
-  if (currentTab === 'sources') {
-    const oldest = outdatedItems[0];
-    headline = tr(
-      `${outdatedItems.length} source(s) sur ${snapshot.length} ne sont pas à jour (jusqu’à ${maxAgeLabel}).`,
-      `${outdatedItems.length} of ${snapshot.length} sources are not up to date (up to ${maxAgeLabel} old).`
-    );
-    detail = tr(
-      `Observation la plus ancienne : ${oldest.shortName} (${oldest.lastObservationDate}).${
-        hasNetworkError ? ' Certains flux distants sont inaccessibles.' : ''
-      }`,
-      `Oldest observation: ${oldest.shortName} (${oldest.lastObservationDate}).${
-        hasNetworkError ? ' Some remote feeds are unavailable.' : ''
-      }`
-    );
-  } else if (outdatedItems.length === 1) {
+  if (outdatedItems.length === 1) {
     const only = outdatedItems[0];
     const ageLabel = formatObservationAge(only.ageMonths, language);
     headline = tr(
-      `Source datant de ${ageLabel} — ${only.shortName} (dernière observation : ${only.lastObservationDate || 'archive'}).`,
-      `Data is ${ageLabel} old — ${only.shortName} (latest observation: ${only.lastObservationDate || 'archive'}).`
+      `Information fraîcheur : ${only.shortName} date de ${ageLabel} (dernier relevé : ${only.lastObservationDate || 'archive'}).`,
+      `Data freshness notice: ${only.shortName} is ${ageLabel} old (latest observation: ${only.lastObservationDate || 'archive'}).`
     );
-    detail = only.lastError
+    explanation = only.lastError
       ? tr(
-          'Flux distant temporairement inaccessible : affichage des observations archivées vérifiées.',
-          'Remote feed temporarily unavailable: displaying verified archived observations.'
+          'Pourquoi ? Le rafraîchissement en direct est temporairement bloqué ou ralenti côté réseau — toutes les analyses restent 100 % utilisables grâce à l’archive scientifique locale vérifiée.',
+          'Why? Live network refresh is temporarily unavailable or delayed — all charts and analyses remain 100% functional using the verified local scientific archive.'
         )
       : tr(
-          'Série scientifique publiée sur cycle annuel ou archivée hors ligne.',
-          'Scientific series published on an annual cycle or stored as an offline archive.'
+          'Pourquoi ? Cet indicateur est publié par les instituts scientifiques sur un cycle annuel ou sous forme de réanalyse consolidée (les valeurs 2026 ne sont finalisées qu’en début d’année suivante) — l’outil fonctionne normalement.',
+          'Why? This indicator is released on an annual consolidation cycle (2026 figures are finalized early next year) or as a curated scientific archive — the application works normally.'
         );
-  } else {
+  } else if (outdatedItems.length > 1) {
     const preview = outdatedItems
-      .slice(0, 3)
+      .slice(0, 2)
       .map(
         (item) =>
           `${item.shortName} (${item.lastObservationDate || 'archive'} · ${formatObservationAge(
@@ -172,76 +176,85 @@ export const DataFreshnessBanner: React.FC<DataFreshnessBannerProps> = ({
           )})`
       )
       .join(', ');
-    const extraCount = outdatedItems.length > 3 ? ` +${outdatedItems.length - 3}` : '';
+    const extraCount = outdatedItems.length > 2 ? ` +${outdatedItems.length - 2}` : '';
     headline = tr(
-      `Sources non à jour sur cet écran (datent jusqu’à ${maxAgeLabel}) : ${preview}${extraCount}.`,
-      `Outdated sources on this screen (up to ${maxAgeLabel} old): ${preview}${extraCount}.`
+      `Information fraîcheur (jusqu’à ${maxAgeLabel}) : ${preview}${extraCount}.`,
+      `Data freshness notice (up to ${maxAgeLabel} old): ${preview}${extraCount}.`
     );
-    detail = hasNetworkError
+    explanation = hasNetworkFallback
       ? tr(
-          'Au moins un flux réseau n’a pas pu être actualisé ; repli sur les archives locales vérifiées.',
-          'At least one network feed could not be refreshed; using verified local archives.'
+          'Pourquoi ? Certains flux réseau ne se sont pas actualisés et d’autres séries sont publiées annuellement après clôture de l’année ; toutes les fonctionnalités restent pleinement opérationnelles sur les données scientifiques vérifiées.',
+          'Why? Some live feeds could not refresh right now and annual datasets are only published after year-end; every feature remains fully operational on verified scientific records.'
         )
       : tr(
-          'Ces indicateurs reposent sur des publications annuelles ou réanalyses consolidées.',
-          'These indicators rely on annual releases or consolidated reanalyses.'
+          'Pourquoi ? Plusieurs séries climatiques sont consolidées à l’échelle annuelle (2025) ou avec un délai officiel de validation de quelques mois par les observatoires (NOAA, Berkeley Earth, ECMWF) — l’application reste pleinement utilisable.',
+          'Why? Several climate series are consolidated annually (2025) or carry an official multi-month validation lag from observatories (NOAA, Berkeley Earth, ECMWF) — the app remains fully usable.'
         );
   }
 
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className={`mb-5 rounded-xl border px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs ${
-        hasNetworkError
-          ? 'bg-[#FDF4F1] dark:bg-[#2C1D19] border-[#ECCBC0] dark:border-[#54342B] text-[#8F432C] dark:text-[#E8A58F]'
-          : 'bg-[#FBF6EC] dark:bg-[#262015] border-[#E7D8BA] dark:border-[#493D26] text-[#7A5419] dark:text-[#E2BC76]'
-      }`}
-    >
-      <div className="flex items-start gap-2.5 min-w-0">
-        {hasNetworkError ? (
-          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-        ) : (
-          <Clock className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-        )}
-        <div className="min-w-0 space-y-0.5">
-          <p className="font-medium leading-snug">{headline}</p>
-          <p className="opacity-85 leading-snug">{detail}</p>
-        </div>
-      </div>
-
-      <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-        {canRetryAny && (
-          <button
-            type="button"
-            onClick={handleRetryLive}
-            disabled={retrying}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/80 dark:bg-black/25 border border-current/20 hover:bg-white dark:hover:bg-black/40 font-medium transition-colors cursor-pointer disabled:opacity-50"
-          >
-            <RefreshCw className={`w-3 h-3 ${retrying ? 'animate-spin' : ''}`} aria-hidden="true" />
-            <span>{retrying ? tr('Actualisation…', 'Refreshing…') : tr('Actualiser', 'Retry')}</span>
-          </button>
-        )}
-
-        {currentTab !== 'sources' && (
-          <button
-            type="button"
-            onClick={onNavigateSources}
-            className="px-2.5 py-1 rounded-lg bg-white/60 dark:bg-black/20 border border-current/20 hover:bg-white dark:hover:bg-black/35 font-medium transition-colors cursor-pointer"
-          >
-            {tr('Voir Sources', 'View Sources')}
-          </button>
-        )}
-
-        <button
-          type="button"
-          onClick={() => setDismissedTabs((prev) => ({ ...prev, [currentTab]: true }))}
-          aria-label={tr('Masquer ce message pour cet écran', 'Dismiss notice for this screen')}
-          className="p-1 rounded-md opacity-70 hover:opacity-100 transition-opacity cursor-pointer"
+    <AnimatePresence>
+      {isVisible && (
+        <motion.div
+          key={`freshness-${currentTab}`}
+          initial={{ opacity: 0, y: -6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.22 }}
+          onMouseEnter={() => setIsHovered(true)}
+          onMouseLeave={() => setIsHovered(false)}
+          role="status"
+          aria-live="polite"
+          className="mb-5 relative overflow-hidden rounded-xl border bg-[#FBF7EE] dark:bg-[#231E15] border-[#E6DAC2] dark:border-[#423824] text-[#6E4F1D] dark:text-[#DFBE82] px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
         >
-          <X className="w-3.5 h-3.5" aria-hidden="true" />
-        </button>
-      </div>
-    </div>
+          <div className="flex items-start gap-2.5 min-w-0">
+            <Clock className="w-4 h-4 shrink-0 mt-0.5 opacity-85" aria-hidden="true" />
+            <div className="min-w-0 space-y-0.5">
+              <p className="font-medium leading-snug">{headline}</p>
+              <p className="opacity-85 leading-snug">{explanation}</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+            {canRetryAny && (
+              <button
+                type="button"
+                onClick={handleRetryLive}
+                disabled={retrying}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/80 dark:bg-black/25 border border-current/20 hover:bg-white dark:hover:bg-black/40 font-medium transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3 h-3 ${retrying ? 'animate-spin' : ''}`} aria-hidden="true" />
+                <span>{retrying ? tr('Actualisation…', 'Refreshing…') : tr('Actualiser', 'Retry')}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onNavigateSources}
+              className="px-2.5 py-1 rounded-lg bg-white/60 dark:bg-black/20 border border-current/20 hover:bg-white dark:hover:bg-black/35 font-medium transition-colors cursor-pointer"
+            >
+              {tr('Voir Sources', 'View Sources')}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setDismissedTabs((prev) => ({ ...prev, [currentTab]: true }))}
+              aria-label={tr('Fermer ce message', 'Dismiss notice')}
+              title={tr(`Fermeture automatique dans ${secondsLeft} s`, `Auto-hides in ${secondsLeft}s`)}
+              className="p-1 rounded-md opacity-70 hover:opacity-100 transition-opacity cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+
+          {/* Subtle auto-dismiss countdown indicator */}
+          <div
+            aria-hidden="true"
+            className="absolute bottom-0 left-0 h-[2px] bg-[#C89D4C]/55 dark:bg-[#DFBE82]/45 transition-all duration-1000 ease-linear"
+            style={{ width: `${Math.max(0, (secondsLeft / AUTO_DISMISS_SECONDS) * 100)}%` }}
+          />
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 };

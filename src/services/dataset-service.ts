@@ -875,7 +875,7 @@ class DatasetService {
       const lastError = this.lastErrors.get(id);
       return {
         metadata,
-        status: lastError ? 'error' : 'embedded_historical',
+        status: 'embedded_historical',
         pointCount: baselinePoints.length,
         lastError,
         supportsLiveSync,
@@ -942,8 +942,6 @@ class DatasetService {
       const lastError = this.lastErrors.get(id);
       const status: CacheStatus = cached
         ? this.resolveStatus(cached, id)
-        : lastError
-        ? 'error'
         : 'embedded_historical';
       return {
         id,
