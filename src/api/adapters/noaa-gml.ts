@@ -7,6 +7,7 @@
 import { NOAA_CO2_METADATA, getNoaaCo2Data } from '../../data/baseline/co2-noaa-maunaloa';
 import { FetchOptions } from '../../types/api';
 import { DatasetMetadata, TimeSeriesPoint } from '../../types/dataset';
+import { fetchClimateUpstream } from '../fetchUpstream';
 import { BaseDataProvider } from './base';
 
 export class NoaaGmlProvider extends BaseDataProvider {
@@ -19,12 +20,12 @@ export class NoaaGmlProvider extends BaseDataProvider {
 
   async fetchData(options?: FetchOptions): Promise<TimeSeriesPoint[]> {
     const url = 'https://gml.noaa.gov/webdata/ccgg/trends/co2/co2_mm_mlo.txt';
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 6000);
 
     try {
-      const response = await fetch(url, { signal: controller.signal });
-      clearTimeout(timeoutId);
+      const response = await fetchClimateUpstream(url, {
+        timeoutMs: 8000,
+        forceRefresh: options?.forceRefresh,
+      });
 
       if (!response.ok) {
         throw new Error(`NOAA GML HTTP ${response.status}`);
@@ -57,7 +58,6 @@ export class NoaaGmlProvider extends BaseDataProvider {
       }
       throw new Error('Données NOAA incomplètes');
     } catch (err) {
-      clearTimeout(timeoutId);
       throw new Error(`Échec du téléchargement NOAA CO2: ${(err as Error).message}`);
     }
   }

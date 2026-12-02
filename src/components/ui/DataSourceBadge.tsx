@@ -9,6 +9,7 @@ export interface DataSourceBadgeProps {
   lastObservationDate?: string;
   retrievedAt?: string;
   onRefresh?: () => void;
+  allowRefreshWhenFallback?: boolean;
   compact?: boolean;
 }
 
@@ -18,6 +19,7 @@ export const DataSourceBadge: React.FC<DataSourceBadgeProps> = ({
   lastObservationDate,
   retrievedAt,
   onRefresh,
+  allowRefreshWhenFallback = false,
   compact,
 }) => {
   const { language, tr } = useLanguage();
@@ -87,15 +89,16 @@ export const DataSourceBadge: React.FC<DataSourceBadgeProps> = ({
         <span>{label}</span>
       </span>
 
-      {onRefresh && status !== 'embedded_historical' && (
+      {onRefresh && (allowRefreshWhenFallback || status !== 'embedded_historical') && (
         <button
           type="button"
           onClick={onRefresh}
-          className="p-1.5 rounded-md text-[#78847D] hover:text-[#365C4A] hover:bg-[#F0F3EF] dark:text-[#98A59E] dark:hover:text-[#8CAE96] dark:hover:bg-[#232D29] transition-colors cursor-pointer"
+          disabled={status === 'syncing'}
+          className="p-1.5 rounded-md text-[#78847D] hover:text-[#365C4A] hover:bg-[#F0F3EF] dark:text-[#98A59E] dark:hover:text-[#8CAE96] dark:hover:bg-[#232D29] transition-colors cursor-pointer disabled:opacity-40"
           title={tr('Actualiser la source en direct', 'Refresh live source')}
           aria-label={tr('Actualiser la source de données', 'Refresh data source')}
         >
-          <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+          <RefreshCw className={`w-3.5 h-3.5 ${status === 'syncing' ? 'animate-spin' : ''}`} aria-hidden="true" />
         </button>
       )}
     </div>

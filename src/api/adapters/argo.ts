@@ -11,6 +11,7 @@ import {
 } from '../../data/baseline/ocean-argo';
 import { FetchOptions } from '../../types/api';
 import { DatasetMetadata, TimeSeriesPoint } from '../../types/dataset';
+import { fetchClimateUpstream } from '../fetchUpstream';
 import { BaseDataProvider } from './base';
 
 export class ArgoProvider extends BaseDataProvider {
@@ -30,11 +31,10 @@ export class ArgoProvider extends BaseDataProvider {
     const url = 'https://www.ncei.noaa.gov/data/oceans/woa/DATA_ANALYSIS/3M_HEAT_CONTENT/DATA/basin/yearly/h22-w0-2000m.dat';
 
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 6000);
-
-      const response = await fetch(url, { signal: controller.signal });
-      clearTimeout(timeoutId);
+      const response = await fetchClimateUpstream(url, {
+        timeoutMs: 8000,
+        forceRefresh: options?.forceRefresh,
+      });
 
       if (!response.ok) throw new Error(`NOAA NCEI OHC HTTP ${response.status}`);
       const text = await response.text();

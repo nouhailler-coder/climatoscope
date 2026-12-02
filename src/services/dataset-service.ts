@@ -14,7 +14,6 @@ import { VolcanoProvider } from '../api/adapters/volcano';
 import { SeaIceProvider } from '../api/adapters/seaice';
 import { ZonalProvider } from '../api/adapters/zonal';
 import { AerosolsProvider } from '../api/adapters/aerosols';
-import { PRESET_LOCATIONS } from '../data/baseline/nasa-power-sample';
 import { CacheStatus, GeoLocation } from '../types/api';
 import { DatasetMetadata, DatasetProvenanceType, InternalDataset, TimeSeriesPoint } from '../types/dataset';
 import { dbService } from './db';
@@ -22,175 +21,249 @@ import { dbService } from './db';
 interface ProvenanceDefinition {
   provenanceType: DatasetProvenanceType;
   isDerived?: boolean;
+  hasLiveEndpoint?: boolean;
   calculationMethod?: string;
   sourceUrl?: string;
+}
+
+export interface CatalogEntry {
+  metadata: DatasetMetadata;
+  status: CacheStatus;
+  pointCount: number;
+  lastUpdated?: string;
+  lastError?: string;
+  supportsLiveSync: boolean;
 }
 
 const PROVENANCE_REGISTRY: Record<string, ProvenanceDefinition> = {
   'co2-noaa-mauna-loa': {
     provenanceType: 'live_feed',
+    hasLiveEndpoint: true,
     sourceUrl: 'https://gml.noaa.gov/ccgg/trends/',
     calculationMethod: 'Mesure directe par spectrométrie infrarouge non dispersive (NDIR) à l\'observatoire du Mauna Loa (NOAA GML).'
   },
   'ghg-ch4-noaa': {
     provenanceType: 'live_feed',
+    hasLiveEndpoint: true,
     sourceUrl: 'https://gml.noaa.gov/ccgg/trends_ch4/',
     calculationMethod: 'Réseau mondial d\'échantillonnage de surface NOAA/GML, spectrométrie de masse et chromatographie.'
   },
   'ghg-ch4-annual-noaa': {
     provenanceType: 'derived',
     isDerived: true,
+    hasLiveEndpoint: true,
     sourceUrl: 'https://gml.noaa.gov/ccgg/trends_ch4/',
     calculationMethod: 'Moyenne arithmétique annuelle calculée à partir des concentrations mensuelles de surface du réseau mondial NOAA GML.'
   },
   'ghg-n2o-noaa': {
     provenanceType: 'live_feed',
-    sourceUrl: 'https://gml.noaa.gov/hats/combined/N2O.html',
-    calculationMethod: 'Réseau d\'échantillonnage mondial NOAA Halocarbons and other Atmospheric Trace Species (HATS).'
+    hasLiveEndpoint: true,
+    sourceUrl: 'https://gml.noaa.gov/ccgg/trends_n2o/',
+    calculationMethod: 'Réseau d\'échantillonnage mondial NOAA GML / CCGG (spectrométrie et chromatographie).'
   },
   'ghg-n2o-annual-noaa': {
     provenanceType: 'derived',
     isDerived: true,
-    sourceUrl: 'https://gml.noaa.gov/hats/combined/N2O.html',
-    calculationMethod: 'Moyenne arithmétique annuelle globale calculée à partir des observations mensuelles de surface NOAA HATS.'
+    hasLiveEndpoint: true,
+    sourceUrl: 'https://gml.noaa.gov/ccgg/trends_n2o/',
+    calculationMethod: 'Moyenne arithmétique annuelle globale calculée à partir des observations mensuelles de surface NOAA GML.'
   },
   'ghg-aggi-noaa': {
     provenanceType: 'derived',
     isDerived: true,
+    hasLiveEndpoint: true,
     sourceUrl: 'https://gml.noaa.gov/aggi/',
     calculationMethod: 'Indice Annuel des Gaz à Effet de Serre NOAA (AGGI = [ΔF(t) - ΔF(1750)] / [ΔF(1990) - ΔF(1750)]). Ratio du forçage radiatif direct par rapport à 1990 (défini à 1.000).'
   },
   'temp-nasa-gistemp': {
     provenanceType: 'live_feed',
+    hasLiveEndpoint: true,
     sourceUrl: 'https://data.giss.nasa.gov/gistemp/',
     calculationMethod: 'Analyse GISS Surface Temperature (GISTEMP v4) combinant stations terrestres GHCN v4 et températures de surface de la mer ERSST v5 (maille 250 km).'
   },
   'temp-nasa-gistemp-monthly': {
     provenanceType: 'live_feed',
+    hasLiveEndpoint: true,
     sourceUrl: 'https://data.giss.nasa.gov/gistemp/',
     calculationMethod: 'Extraction mensuelle directe de la table officielle NASA GISS GLB.Ts+dSST.csv (anomalies mensuelles 1880–présent par rapport à 1951–1980).'
   },
   'temp-noaa-globaltemp': {
     provenanceType: 'live_feed',
+    hasLiveEndpoint: true,
     sourceUrl: 'https://www.ncei.noaa.gov/access/monitoring/climate-at-a-glance/global/time-series',
     calculationMethod: 'Reconstruction matricielle spatiale indépendante NOAA NCEI NOAAGlobalTemp v5 combinant GHCNm v4 et ERSST v5 sur maillage 5°x5° (téléchargement direct API NCEI).'
   },
   'temp-berkeley-earth': {
     provenanceType: 'live_feed',
+    hasLiveEndpoint: true,
     sourceUrl: 'https://berkeleyearth.org/data/',
     calculationMethod: 'Méthode d\'analyse statistique indépendante Berkeley Earth utilisant un kriging spatial direct sur plus de 40 000 stations terrestres et HadSST4.'
   },
   'solar-tsi-lisird': {
     provenanceType: 'live_feed',
-    sourceUrl: 'https://lasp.colorado.edu/lisird/data/historical_tsi/',
-    calculationMethod: 'Composite d\'irradiance solaire totale (TSI) étalonné sur les radiomètres spatiaux absolus SORCE/TIM et TSIS-1 (LASP).'
+    hasLiveEndpoint: true,
+    sourceUrl: 'https://lasp.colorado.edu/lisird/data/tsis_tsi_24hr/',
+    calculationMethod: 'Composite d\'irradiance solaire totale (TSI) historique + observations journalières TSIS-1/TIM agrégées en moyenne annuelle (LASP LISIRD).'
   },
   'solar-sunspots-silso': {
     provenanceType: 'embedded_historical',
+    hasLiveEndpoint: false,
     sourceUrl: 'https://www.sidc.be/silso/datafiles',
     calculationMethod: 'Nombre International de Taches Solaires (SSN v2.0) compilé par le centre mondial WDC-SILSO de l\'Observatoire Royal de Belgique.'
   },
   'ocean-ohc-argo-2000m': {
     provenanceType: 'live_feed',
+    hasLiveEndpoint: true,
     sourceUrl: 'https://www.ncei.noaa.gov/access/global-ocean-heat-content/',
     calculationMethod: 'Intégration volumétrique de l\'enthalpie océanique (0-2000m) calculée à partir des profils in situ du réseau mondial de 4 000 flotteurs autonomes Argo.'
   },
   'ocean-ohc-argo-700m': {
     provenanceType: 'embedded_historical',
+    hasLiveEndpoint: false,
     sourceUrl: 'https://www.nodc.noaa.gov/OC5/3M_HEAT_CONTENT/',
     calculationMethod: 'Contenu thermique océanique historique de surface (0-700 m) reconstruit par NOAA NCEI (bathythermographes et Argo).'
   },
   'energy-ceres-net-toa': {
     provenanceType: 'live_feed',
+    hasLiveEndpoint: true,
     sourceUrl: 'https://ceres.larc.nasa.gov/',
     calculationMethod: 'Déséquilibre énergétique net au sommet de l\'atmosphère (EEI = ASR - OLR) mesuré par radiomètres spatiaux CERES EBAF Ed4.2.'
   },
   'energy-ceres-olr-toa': {
     provenanceType: 'embedded_historical',
+    hasLiveEndpoint: false,
     sourceUrl: 'https://ceres.larc.nasa.gov/data/',
     calculationMethod: 'Composante infrarouge thermique sortante (Outgoing Longwave Radiation - OLR) mesurée au sommet de l\'atmosphère par NASA CERES.'
   },
   'energy-ceres-albedo-toa': {
     provenanceType: 'embedded_historical',
+    hasLiveEndpoint: false,
     sourceUrl: 'https://ceres.larc.nasa.gov/data/',
     calculationMethod: 'Flux solaire réfléchi (SW_out) mesuré par radiométrie satellitaire CERES au sommet de l\'atmosphère.'
   },
   'volcano-saod-giss': {
     provenanceType: 'live_feed',
+    hasLiveEndpoint: true,
     sourceUrl: 'https://data.giss.nasa.gov/modelforce/strataer/',
     calculationMethod: 'Épaisseur optique des aérosols stratosphériques (SAOD à 550 nm) issue de lidars, photomètres et satellites SAGE/CALIOP (NASA GISS).'
   },
   'seaice-arctic-september-nsidc': {
     provenanceType: 'live_feed',
+    hasLiveEndpoint: true,
     sourceUrl: 'https://nsidc.org/data/seaice_index',
-    calculationMethod: 'Étendue minimale de la banquise arctique (septembre) par télédétection micro-ondes passive satellitaire (NSIDC Sea Ice Index v3).'
+    calculationMethod: 'Étendue minimale de la banquise arctique (septembre) par télédétection micro-ondes passive satellitaire (NSIDC Sea Ice Index v4).'
   },
   'seaice-antarctic-february-nsidc': {
     provenanceType: 'live_feed',
+    hasLiveEndpoint: true,
     sourceUrl: 'https://nsidc.org/data/seaice_index',
-    calculationMethod: 'Étendue minimale de la banquise antarctique (février) mesurée par capteurs micro-ondes satellitaires passifs (NSIDC).'
+    calculationMethod: 'Étendue minimale de la banquise antarctique (février) mesurée par capteurs micro-ondes satellitaires passifs (NSIDC Sea Ice Index v4).'
   },
   'seaice-arctic-march-nsidc': {
     provenanceType: 'live_feed',
+    hasLiveEndpoint: true,
     sourceUrl: 'https://nsidc.org/data/seaice_index',
-    calculationMethod: 'Étendue de la banquise arctique au maximum hivernal de mars (NSIDC Sea Ice Index).'
+    calculationMethod: 'Étendue de la banquise arctique au maximum hivernal de mars (NSIDC Sea Ice Index v4).'
   },
   'seaice-seasonal-cycle-nsidc': {
-    provenanceType: 'live_feed',
+    provenanceType: 'derived',
     isDerived: true,
+    hasLiveEndpoint: false,
     sourceUrl: 'https://nsidc.org/data/seaice_index',
     calculationMethod: 'Cycle saisonnier mensuel climatologique (1981-2010) et extrêmes récents calculés à partir des séries journalières et mensuelles NSIDC.'
   },
   'zonal-temp-arctic-era5': {
-    provenanceType: 'live_feed',
+    provenanceType: 'embedded_historical',
+    hasLiveEndpoint: false,
     sourceUrl: 'https://climate.copernicus.eu/climate-reanalysis',
     calculationMethod: 'Anomalie de température surfacique issue de la réanalyse Copernicus ERA5 moyennée sur la calotte arctique (90°N–64°N).'
   },
   'zonal-temp-northmid-era5': {
     provenanceType: 'derived',
     isDerived: true,
+    hasLiveEndpoint: false,
     sourceUrl: 'https://climate.copernicus.eu/',
     calculationMethod: 'Anomalie thermique surfacique ERA5 pondérée par le cosinus de la latitude sur la bande tempérée nord (64°N–44°N).'
   },
   'zonal-temp-tropics-era5': {
     provenanceType: 'derived',
     isDerived: true,
+    hasLiveEndpoint: false,
     sourceUrl: 'https://climate.copernicus.eu/',
     calculationMethod: 'Anomalie thermique surfacique ERA5 pondérée sur la zone intertropicale (24°N–24°S).'
   },
   'zonal-temp-southmid-era5': {
     provenanceType: 'derived',
     isDerived: true,
+    hasLiveEndpoint: false,
     sourceUrl: 'https://climate.copernicus.eu/',
     calculationMethod: 'Anomalie thermique surfacique ERA5 sur la bande tempérée australe (44°S–64°S).'
   },
   'zonal-temp-antarctic-era5': {
     provenanceType: 'derived',
     isDerived: true,
+    hasLiveEndpoint: false,
     sourceUrl: 'https://climate.copernicus.eu/',
     calculationMethod: 'Anomalie thermique surfacique ERA5 sur la calotte antarctique (64°S–90°S).'
   },
   'aerosols-cams-total-aod': {
-    provenanceType: 'live_feed',
+    provenanceType: 'embedded_historical',
+    hasLiveEndpoint: false,
     sourceUrl: 'https://atmosphere.copernicus.eu/aerosols',
     calculationMethod: 'Épaisseur optique totale des aérosols (AOD à 550 nm) issue de la réanalyse atmosphérique Copernicus CAMS.'
   },
   'aerosols-so2-emissions-ceds': {
     provenanceType: 'embedded_historical',
+    hasLiveEndpoint: false,
     sourceUrl: 'https://www.pnnl.gov/projects/community-emissions-data-system-ceds',
     calculationMethod: 'Inventaire mondial historique des émissions anthropiques de SO₂ du Community Emissions Data System (CEDS / PNNL).'
   },
   'nasa-power-daily-solar': {
     provenanceType: 'live_feed',
+    hasLiveEndpoint: true,
     sourceUrl: 'https://power.larc.nasa.gov/',
-    calculationMethod: 'Insolation journalière reçue au sol (ALLSKY_SFC_SW_DWN en kWh/m²/j) extraite via l\'API NASA Langley POWER.'
+    calculationMethod: 'Insolation mensuelle reçue au sol (ALLSKY_SFC_SW_DWN en kWh/m²/j) extraite via l\'API NASA Langley POWER.'
   },
   'nasa-power-radiation': {
     provenanceType: 'live_feed',
+    hasLiveEndpoint: true,
     sourceUrl: 'https://power.larc.nasa.gov/',
     calculationMethod: 'Rayonnement solaire descendant tout ciel au sol (ALLSKY_SFC_SW_DWN en kWh/m²/j) extrait via l\'API NASA Langley POWER.'
   }
 };
+
+export const CATALOG_DATASET_IDS: string[] = [
+  'temp-nasa-gistemp',
+  'temp-nasa-gistemp-monthly',
+  'temp-noaa-globaltemp',
+  'temp-berkeley-earth',
+  'co2-noaa-mauna-loa',
+  'ghg-ch4-noaa',
+  'ghg-ch4-annual-noaa',
+  'ghg-n2o-noaa',
+  'ghg-n2o-annual-noaa',
+  'ghg-aggi-noaa',
+  'solar-tsi-lisird',
+  'solar-sunspots-silso',
+  'ocean-ohc-argo-2000m',
+  'ocean-ohc-argo-700m',
+  'energy-ceres-net-toa',
+  'energy-ceres-olr-toa',
+  'energy-ceres-albedo-toa',
+  'volcano-saod-giss',
+  'seaice-arctic-september-nsidc',
+  'seaice-antarctic-february-nsidc',
+  'seaice-arctic-march-nsidc',
+  'seaice-seasonal-cycle-nsidc',
+  'zonal-temp-arctic-era5',
+  'zonal-temp-northmid-era5',
+  'zonal-temp-tropics-era5',
+  'zonal-temp-southmid-era5',
+  'zonal-temp-antarctic-era5',
+  'aerosols-cams-total-aod',
+  'aerosols-so2-emissions-ceds',
+  'nasa-power-daily-solar',
+];
 
 /**
  * Cache TTL policy (Time-To-Live) per dataset in milliseconds
@@ -200,14 +273,19 @@ export const DATASET_TTL_MS: Record<string, number> = {
   // Live atmospheric & temperature: 24h
   'co2-noaa-mauna-loa': 24 * 60 * 60 * 1000,
   'ghg-ch4-noaa': 24 * 60 * 60 * 1000,
+  'ghg-ch4-annual-noaa': 24 * 60 * 60 * 1000,
   'ghg-n2o-noaa': 24 * 60 * 60 * 1000,
+  'ghg-n2o-annual-noaa': 24 * 60 * 60 * 1000,
+  'ghg-aggi-noaa': 7 * 24 * 60 * 60 * 1000,
   'temp-nasa-gistemp': 24 * 60 * 60 * 1000,
+  'temp-nasa-gistemp-monthly': 24 * 60 * 60 * 1000,
   'temp-noaa-globaltemp': 24 * 60 * 60 * 1000,
   'temp-berkeley-earth': 24 * 60 * 60 * 1000,
   'seaice-arctic-september-nsidc': 24 * 60 * 60 * 1000,
   'seaice-antarctic-february-nsidc': 24 * 60 * 60 * 1000,
   'seaice-arctic-march-nsidc': 24 * 60 * 60 * 1000,
   'nasa-power-radiation': 24 * 60 * 60 * 1000,
+  'nasa-power-daily-solar': 24 * 60 * 60 * 1000,
   // Slower / satellite / annual: 7 days
   'solar-tsi-lisird': 7 * 24 * 60 * 60 * 1000,
   'ocean-ohc-argo-2000m': 7 * 24 * 60 * 60 * 1000,
@@ -234,10 +312,26 @@ class DatasetService {
 
   // In-memory runtime cache
   private memoryCache = new Map<string, InternalDataset>();
+  private liveFetchedIds = new Set<string>();
+  private lastErrors = new Map<string, string>();
+  private inFlightRequests = new Map<string, Promise<{ dataset: InternalDataset; status: CacheStatus }>>();
 
-  private resolveStatus(dataset: InternalDataset): CacheStatus {
-    const prov = dataset.metadata.provenanceType;
-    if (prov === 'embedded_historical') {
+  private getProvenanceDef(datasetId: string): ProvenanceDefinition | undefined {
+    return (
+      PROVENANCE_REGISTRY[datasetId] ||
+      (datasetId.startsWith('nasa-power') ? PROVENANCE_REGISTRY['nasa-power-radiation'] : undefined)
+    );
+  }
+
+  private resolveStatus(dataset: InternalDataset, datasetId: string): CacheStatus {
+    const prov = this.getProvenanceDef(datasetId);
+    if (dataset.metadata.provenanceType === 'embedded_historical' && !prov?.hasLiveEndpoint) {
+      return 'embedded_historical';
+    }
+    if (this.liveFetchedIds.has(datasetId)) {
+      return 'live';
+    }
+    if (!dataset.metadata.lastSuccessfulFetch && prov?.hasLiveEndpoint) {
       return 'embedded_historical';
     }
     const ageMs = Date.now() - new Date(dataset.lastUpdated).getTime();
@@ -248,7 +342,26 @@ class DatasetService {
     datasetId: string,
     forceRefresh: boolean = false
   ): Promise<{ dataset: InternalDataset; status: CacheStatus }> {
+    const existingFlight = this.inFlightRequests.get(datasetId);
+    if (existingFlight && !forceRefresh) {
+      return existingFlight;
+    }
+
+    const promise = this.loadDatasetInternal(datasetId, forceRefresh).finally(() => {
+      if (this.inFlightRequests.get(datasetId) === promise) {
+        this.inFlightRequests.delete(datasetId);
+      }
+    });
+    this.inFlightRequests.set(datasetId, promise);
+    return promise;
+  }
+
+  private async loadDatasetInternal(
+    datasetId: string,
+    forceRefresh: boolean
+  ): Promise<{ dataset: InternalDataset; status: CacheStatus }> {
     const ttl = DATASET_TTL_MS[datasetId] ?? (24 * 60 * 60 * 1000);
+    const provDef = this.getProvenanceDef(datasetId);
 
     // 1. Check in-memory and IndexedDB cache
     let cached: InternalDataset | null = null;
@@ -269,16 +382,17 @@ class DatasetService {
 
     // 2. Cache validity check with TTL
     if (cached && !forceRefresh) {
-      if (cached.metadata.provenanceType === 'embedded_historical') {
+      if (cached.metadata.provenanceType === 'embedded_historical' && !provDef?.hasLiveEndpoint) {
         return { dataset: cached, status: 'embedded_historical' };
       }
 
       const ageMs = Date.now() - new Date(cached.lastUpdated).getTime();
       if (ageMs < ttl) {
-        // Cache is fresh within TTL
-        return { dataset: cached, status: 'recent_cache' };
+        return {
+          dataset: cached,
+          status: this.liveFetchedIds.has(datasetId) ? 'live' : 'recent_cache',
+        };
       }
-      // Cache has expired (ageMs >= ttl), attempt live refresh below!
     }
 
     // 3. Fetch from provider (either forceRefresh, cache expired, or no cache)
@@ -321,11 +435,9 @@ class DatasetService {
         points = await this.gistempProvider.fetchData({ forceRefresh });
         metadata = this.gistempProvider.getMetadata();
       } else if (datasetId.startsWith('temp-noaa')) {
-        // Real independent NOAA GlobalTemp provider with live API fetch
         points = await this.noaaTempProvider.fetchData({ forceRefresh });
         metadata = this.noaaTempProvider.getMetadata();
       } else if (datasetId.startsWith('temp-berkeley')) {
-        // Real independent Berkeley Earth provider with live download
         points = await this.berkeleyTempProvider.fetchData({ forceRefresh });
         metadata = this.berkeleyTempProvider.getMetadata();
       } else if (datasetId === 'solar-tsi-lisird') {
@@ -368,9 +480,11 @@ class DatasetService {
       } else if (datasetId === 'seaice-seasonal-cycle-nsidc') {
         points = await this.seaIceProvider.fetchSeasonalCycleData({ forceRefresh });
         metadata = this.seaIceProvider.getSeasonalCycleMetadata();
+        status = 'embedded_historical';
       } else if (datasetId === 'zonal-temp-arctic-era5') {
         points = await this.zonalProvider.fetchData({ forceRefresh });
         metadata = this.zonalProvider.getMetadata();
+        status = 'embedded_historical';
       } else if (datasetId === 'zonal-temp-northmid-era5') {
         points = this.zonalProvider.getNorthMidData();
         metadata = this.zonalProvider.getNorthMidMetadata();
@@ -390,18 +504,26 @@ class DatasetService {
       } else if (datasetId === 'aerosols-cams-total-aod') {
         points = await this.aerosolsProvider.fetchData({ forceRefresh });
         metadata = this.aerosolsProvider.getMetadata();
+        status = 'embedded_historical';
       } else if (datasetId === 'aerosols-so2-emissions-ceds') {
         points = this.aerosolsProvider.getSo2Data();
         metadata = this.aerosolsProvider.getSo2Metadata();
         status = 'embedded_historical';
       } else if (datasetId.startsWith('nasa-power')) {
         points = await this.nasaPowerProvider.fetchData({ forceRefresh });
-        metadata = this.nasaPowerProvider.getMetadata();
+        metadata = {
+          ...this.nasaPowerProvider.getMetadata(),
+          id: datasetId === 'nasa-power-daily-solar' ? 'nasa-power-daily-solar' : this.nasaPowerProvider.getMetadata().id,
+        };
       } else {
         throw new Error(`Dataset non supporté: ${datasetId}`);
       }
     } catch (err) {
+      const errorMsg = (err as Error).message || 'Erreur réseau';
+      this.lastErrors.set(datasetId, errorMsg);
+      this.liveFetchedIds.delete(datasetId);
       console.warn(`Échec fetch direct pour ${datasetId}, bascule sur cache ou repli historique:`, err);
+
       // 1. If previous cached version exists in IndexedDB/memory, return it with status 'stale_cache'
       if (cached && cached.data && cached.data.length > 0) {
         return { dataset: cached, status: 'stale_cache' };
@@ -415,38 +537,48 @@ class DatasetService {
       const fallbackDataset: InternalDataset = {
         metadata,
         data: points,
-        // Authentic reference date, never confused with the present timestamp
         lastUpdated: metadata.retrievedAt || metadata.endDate || '2026-01-15T00:00:00Z',
         localCacheVersion: 1,
       };
 
-      this.memoryCache.set(datasetId, fallbackDataset);
+      // Do not permanently freeze a failed live_feed into IndexedDB/memoryCache so subsequent refreshes retry upstream
+      if (!provDef?.hasLiveEndpoint) {
+        this.memoryCache.set(datasetId, fallbackDataset);
+      }
       return { dataset: fallbackDataset, status: 'embedded_historical' };
     }
 
+    // Clear prior error when fetch succeeds
+    this.lastErrors.delete(datasetId);
+
     // Enrich metadata with latest observation date, provenance and calculation method
     metadata = this.enrichMetadata(metadata, datasetId, points);
+    const nowIso = new Date().toISOString();
+
     if (status === 'live') {
-      metadata.lastSuccessfulFetch = new Date().toISOString();
-      metadata.retrievedAt = new Date().toISOString();
+      this.liveFetchedIds.add(datasetId);
+      metadata.lastSuccessfulFetch = nowIso;
+      metadata.retrievedAt = nowIso;
     } else if (status === 'embedded_historical') {
-      metadata.provenanceType = 'embedded_historical';
+      metadata.provenanceType = provDef?.provenanceType || 'embedded_historical';
       metadata.lastSuccessfulFetch = undefined;
     }
 
     const internalDataset: InternalDataset = {
       metadata,
       data: points,
-      lastUpdated: new Date().toISOString(),
+      lastUpdated: nowIso,
       localCacheVersion: 1,
     };
 
     // Save to runtime and persistent offline storage
     this.memoryCache.set(datasetId, internalDataset);
-    try {
-      await dbService.saveDataset(internalDataset);
-    } catch (err) {
-      console.warn(`Impossible d'enregistrer ${datasetId} dans IndexedDB:`, err);
+    if (status === 'live') {
+      try {
+        await dbService.saveDataset(internalDataset);
+      } catch (err) {
+        console.warn(`Impossible d'enregistrer ${datasetId} dans IndexedDB:`, err);
+      }
     }
 
     return { dataset: internalDataset, status };
@@ -457,8 +589,7 @@ class DatasetService {
     datasetId: string,
     points?: TimeSeriesPoint[]
   ): DatasetMetadata {
-    const prov = PROVENANCE_REGISTRY[datasetId] ||
-      (datasetId.startsWith('nasa-power') ? PROVENANCE_REGISTRY['nasa-power-radiation'] : undefined);
+    const prov = this.getProvenanceDef(datasetId);
     const enriched = { ...meta };
 
     if (prov) {
@@ -484,8 +615,22 @@ class DatasetService {
 
     if (datasetId.startsWith('co2-noaa')) {
       baseMeta = this.noaaProvider.getMetadata();
+    } else if (datasetId === 'ghg-ch4-annual-noaa') {
+      baseMeta = {
+        ...this.noaaGhgProvider.getMetadata(),
+        id: 'ghg-ch4-annual-noaa',
+        name: 'Méthane Atmosphérique Global (CH₄ - Moyenne Annuelle)',
+        frequency: 'annual',
+      };
     } else if (datasetId.startsWith('ghg-ch4')) {
       baseMeta = this.noaaGhgProvider.getMetadata();
+    } else if (datasetId === 'ghg-n2o-annual-noaa') {
+      baseMeta = {
+        ...this.noaaGhgProvider.getN2oMetadata(),
+        id: 'ghg-n2o-annual-noaa',
+        name: 'Protoxyde d\'Azote (N₂O - Moyenne Annuelle)',
+        frequency: 'annual',
+      };
     } else if (datasetId.startsWith('ghg-n2o')) {
       baseMeta = this.noaaGhgProvider.getN2oMetadata();
     } else if (datasetId === 'ghg-aggi-noaa') {
@@ -536,6 +681,11 @@ class DatasetService {
       baseMeta = this.aerosolsProvider.getMetadata();
     } else if (datasetId === 'aerosols-so2-emissions-ceds') {
       baseMeta = this.aerosolsProvider.getSo2Metadata();
+    } else if (datasetId === 'nasa-power-daily-solar') {
+      baseMeta = {
+        ...this.nasaPowerProvider.getMetadata(),
+        id: 'nasa-power-daily-solar',
+      };
     } else if (datasetId.startsWith('nasa-power')) {
       baseMeta = this.nasaPowerProvider.getMetadata();
     } else {
@@ -627,40 +777,97 @@ class DatasetService {
   }
 
   getAllCatalogMetadata(): DatasetMetadata[] {
-    const ids = [
-      'temp-nasa-gistemp',
-      'temp-nasa-gistemp-monthly',
-      'temp-noaa-globaltemp',
-      'temp-berkeley-earth',
-      'co2-noaa-mauna-loa',
-      'ghg-ch4-noaa',
-      'ghg-ch4-annual-noaa',
-      'ghg-n2o-noaa',
-      'ghg-n2o-annual-noaa',
-      'ghg-aggi-noaa',
-      'solar-tsi-lisird',
-      'solar-sunspots-silso',
-      'ocean-ohc-argo-2000m',
-      'ocean-ohc-argo-700m',
-      'energy-ceres-net-toa',
-      'energy-ceres-olr-toa',
-      'energy-ceres-albedo-toa',
-      'volcano-saod-giss',
-      'seaice-arctic-september-nsidc',
-      'seaice-antarctic-february-nsidc',
-      'seaice-arctic-march-nsidc',
-      'seaice-seasonal-cycle-nsidc',
-      'zonal-temp-arctic-era5',
-      'zonal-temp-northmid-era5',
-      'zonal-temp-tropics-era5',
-      'zonal-temp-southmid-era5',
-      'zonal-temp-antarctic-era5',
-      'aerosols-cams-total-aod',
-      'aerosols-so2-emissions-ceds',
-      'nasa-power-daily-solar'
-    ];
+    return CATALOG_DATASET_IDS.map((id) => {
+      const cached = this.memoryCache.get(id);
+      if (cached) {
+        return this.enrichMetadata(cached.metadata, id, cached.data);
+      }
+      return this.getMetadataById(id);
+    });
+  }
 
-    return ids.map((id) => this.getMetadataById(id));
+  /**
+   * Returns live/cached catalog statuses by merging runtime memoryCache, IndexedDB, and baseline defaults.
+   */
+  async getAllCatalogStatuses(): Promise<CatalogEntry[]> {
+    const dbMap = new Map<string, InternalDataset>();
+    try {
+      const stored = await dbService.getAllDatasets();
+      for (const item of stored) {
+        if (item?.metadata?.id) {
+          dbMap.set(item.metadata.id, item);
+        }
+      }
+    } catch {
+      // ignore IndexedDB errors in non-browser/private contexts
+    }
+
+    return CATALOG_DATASET_IDS.map((id) => {
+      const provDef = this.getProvenanceDef(id);
+      const supportsLiveSync = Boolean(provDef?.hasLiveEndpoint);
+
+      let cached = this.memoryCache.get(id) || dbMap.get(id);
+      if (!cached && id === 'nasa-power-daily-solar') {
+        for (const [storedId, item] of dbMap.entries()) {
+          if (storedId.startsWith('nasa-power-radiation')) {
+            cached = item;
+            break;
+          }
+        }
+      }
+
+      if (cached && cached.data && cached.data.length > 0) {
+        const enriched = this.enrichMetadata(cached.metadata, id, cached.data);
+        return {
+          metadata: enriched,
+          status: this.resolveStatus(cached, id),
+          pointCount: cached.data.length,
+          lastUpdated: cached.lastUpdated,
+          lastError: this.lastErrors.get(id),
+          supportsLiveSync,
+        };
+      }
+
+      const baselinePoints = this.getBaselinePoints(id);
+      const metadata = this.enrichMetadata(this.getMetadataById(id), id, baselinePoints);
+      const lastError = this.lastErrors.get(id);
+      return {
+        metadata,
+        status: lastError ? 'error' : 'embedded_historical',
+        pointCount: baselinePoints.length,
+        lastError,
+        supportsLiveSync,
+      };
+    });
+  }
+
+  /**
+   * Synchronizes all live-capable catalog datasets (or only expired/uncached ones if forceRefresh=false).
+   */
+  async refreshCatalogMetadata(options?: {
+    forceRefresh?: boolean;
+    onProgress?: (done: number, total: number, lastId: string) => void;
+  }): Promise<CatalogEntry[]> {
+    const forceRefresh = options?.forceRefresh ?? true;
+    const liveIds = CATALOG_DATASET_IDS.filter((id) => this.getProvenanceDef(id)?.hasLiveEndpoint);
+    const total = liveIds.length;
+    let done = 0;
+
+    const concurrency = 4;
+    let cursor = 0;
+
+    const worker = async () => {
+      while (cursor < liveIds.length) {
+        const idx = cursor++;
+        const id = liveIds[idx];
+        await this.getDataset(id, forceRefresh);
+        done++;
+        options?.onProgress?.(done, total, id);
+      }
+    };
+
+    await Promise.all(Array.from({ length: Math.min(concurrency, liveIds.length) }, () => worker()));
+    return this.getAllCatalogStatuses();
   }
 
   setNasaPowerLocation(loc: GeoLocation) {
@@ -673,6 +880,8 @@ class DatasetService {
 
   async clearAllCaches(): Promise<void> {
     this.memoryCache.clear();
+    this.liveFetchedIds.clear();
+    this.lastErrors.clear();
     await dbService.clearCache();
   }
 }

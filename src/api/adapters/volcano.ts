@@ -11,6 +11,7 @@ import {
 } from '../../data/baseline/volcano-saod';
 import { FetchOptions } from '../../types/api';
 import { DatasetMetadata, TimeSeriesPoint } from '../../types/dataset';
+import { fetchClimateUpstream } from '../fetchUpstream';
 import { BaseDataProvider } from './base';
 
 export class VolcanoProvider extends BaseDataProvider {
@@ -30,11 +31,10 @@ export class VolcanoProvider extends BaseDataProvider {
     const url = 'https://data.giss.nasa.gov/modelforce/strataer/tau_table.txt';
 
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 6000);
-
-      const response = await fetch(url, { signal: controller.signal });
-      clearTimeout(timeoutId);
+      const response = await fetchClimateUpstream(url, {
+        timeoutMs: 8000,
+        forceRefresh: options?.forceRefresh,
+      });
 
       if (!response.ok) throw new Error(`NASA GISS SAOD HTTP ${response.status}`);
       const text = await response.text();

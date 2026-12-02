@@ -40,8 +40,14 @@ import {
 } from '../src/data/baseline/aerosols-cams-aeronet';
 import { formatScientificValue, formatAnomaly } from '../src/utils/formatters';
 import { NasaPowerProvider } from '../src/api/adapters/nasa-power';
-import { NoaaGhgProvider } from '../src/api/adapters/noaa-ghg';
-import { GistempProvider } from '../src/api/adapters/gistemp';
+import { NoaaGhgProvider, parseNoaaN2oMonthlyText, parseNoaaAggiCsv } from '../src/api/adapters/noaa-ghg';
+import {
+  GistempProvider,
+  parseNoaaGlobalTempJson,
+  parseBerkeleyEarthText,
+} from '../src/api/adapters/gistemp';
+import { parseLisirdTsisDailyToAnnual } from '../src/api/adapters/lisird';
+import { validateClimateUpstreamUrl } from '../server';
 
 describe('Baseline Datasets & Scientific Formatters', () => {
   it('loads NOAA Mauna Loa dataset with over 800 continuous monthly points', () => {
@@ -362,5 +368,70 @@ describe('Baseline Datasets & Scientific Formatters', () => {
     expect(prov.getCh4AnnualData().length).toBeGreaterThan(30);
     expect(prov.getN2oAnnualData().length).toBeGreaterThan(20);
     expect(prov.getAggiData().length).toBeGreaterThan(30);
+  });
+
+  it('parses 2026 NOAA N2O monthly text and AGGI CSV feeds accurately', () => {
+    const n2oSample = `# header
+ 2026       7      2026.542        339.92         -9.99        340.08         -9.99
+ 2026       8      2026.625        340.02         -9.99        340.17         -9.99
+ 2026       9      2026.708        -9.99          -9.99        -9.99          -9.99`;
+    const n2o = parseNoaaN2oMonthlyText(n2oSample);
+    expect(n2o.length).toBe(2);
+    expect(n2o[0].timestamp).toBe('2026-07');
+    expect(n2o[1].timestamp).toBe('2026-08');
+    expect(n2o[1].value).toBe(340.02);
+
+    const aggiSample = `Year,CO2,CH4,N2O,CFC*,HCFC,HFC,Total,CO2-eq,AGGI,%change
+2024,2.333,0.567,0.226,0.298,0.060,0.059,3.543,540,1.540,2.3
+2025,2.372,0.569,0.229,0.295,0.060,0.062,3.587,544,1.559,1.9`;
+    const aggi = parseNoaaAggiCsv(aggiSample);
+    expect(aggi.length).toBe(2);
+    expect(aggi[1].timestamp).toBe('2025');
+    expect(aggi[1].value).toBe(1.559);
+  });
+
+  it('parses NOAA GlobalTemp departure JSON and Berkeley Earth first-section monthly anomalies', () => {
+    const noaaJson = {
+      data: {
+        '2024': { departure: 1.26 },
+        '2025': { departure: 1.12 },
+      },
+    };
+    const noaaPts = parseNoaaGlobalTempJson(noaaJson);
+    expect(noaaPts.length).toBe(2);
+    expect(noaaPts[1]).toMatchObject({ timestamp: '2025', value: 1.12 });
+
+    const months2024 = Array.from({ length: 12 }, (_, idx) =>
+      `  2024    ${idx + 1}     1.200  0.040     NaN    NaN`
+    ).join('\n');
+    const secondSection = `  1850     1    -0.753  0.365     NaN    NaN`;
+    const berkeleyPts = parseBerkeleyEarthText(`${months2024}\n${secondSection}`);
+    expect(berkeleyPts.length).toBe(1);
+    expect(berkeleyPts[0].timestamp).toBe('2024');
+    expect(berkeleyPts[0].value).toBe(1.2);
+  });
+
+  it('converts LASP TSIS-1 Julian Date daily TSI series into annual averages', () => {
+    // JD 2461042.5 = 2026-01-02 UTC; generate 200 days in 2026
+    const rows = Array.from({ length: 200 }, (_, i) => `${2461042.5 + i},1362.10`).join('\n');
+    const annual = parseLisirdTsisDailyToAnnual(`time,tsi_1au\n${rows}`);
+    expect(annual.length).toBe(1);
+    expect(annual[0].timestamp).toBe('2026');
+    expect(annual[0].value).toBe(1362.1);
+  });
+
+  it('enforces strict HTTPS allowlist and SSRF protections on proxy URLs', () => {
+    expect(
+      validateClimateUpstreamUrl('https://gml.noaa.gov/webdata/ccgg/trends/co2/co2_mm_mlo.txt').hostname
+    ).toBe('gml.noaa.gov');
+    expect(
+      validateClimateUpstreamUrl('https://noaadata.apps.nsidc.org/NOAA/G02135/north/monthly/data/N_09_extent_v4.0.csv').hostname
+    ).toBe('noaadata.apps.nsidc.org');
+
+    expect(() => validateClimateUpstreamUrl('http://gml.noaa.gov/data.txt')).toThrow();
+    expect(() => validateClimateUpstreamUrl('https://127.0.0.1/secret')).toThrow();
+    expect(() => validateClimateUpstreamUrl('https://169.254.169.254/latest/meta-data/')).toThrow();
+    expect(() => validateClimateUpstreamUrl('https://localhost:3000/api/health')).toThrow();
+    expect(() => validateClimateUpstreamUrl('https://evil.example.com/payload.csv')).toThrow();
   });
 });

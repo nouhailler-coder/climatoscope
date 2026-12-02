@@ -7,6 +7,7 @@
 import { PRESET_LOCATIONS, getNasaPowerMetadata, getNasaPowerSampleData } from '../../data/baseline/nasa-power-sample';
 import { GeoLocation, FetchOptions } from '../../types/api';
 import { DatasetMetadata, TimeSeriesPoint } from '../../types/dataset';
+import { fetchClimateUpstream } from '../fetchUpstream';
 import { BaseDataProvider } from './base';
 
 export class NasaPowerProvider extends BaseDataProvider {
@@ -42,14 +43,11 @@ export class NasaPowerProvider extends BaseDataProvider {
     const url = `https://power.larc.nasa.gov/api/temporal/monthly/point?parameters=ALLSKY_SFC_SW_DWN&community=RE&longitude=${lon}&latitude=${lat}&start=${startYear}&end=${endYear}&format=JSON`;
 
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000);
-
-      const response = await fetch(url, {
-        signal: controller.signal,
+      const response = await fetchClimateUpstream(url, {
+        timeoutMs: 9000,
+        forceRefresh: options?.forceRefresh,
         headers: { Accept: 'application/json' },
       });
-      clearTimeout(timeoutId);
 
       if (!response.ok) {
         throw new Error(`NASA POWER API HTTP ${response.status}: ${response.statusText}`);

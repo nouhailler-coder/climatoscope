@@ -16,7 +16,95 @@ import {
 } from '../../data/baseline/temperature-gistemp';
 import { FetchOptions } from '../../types/api';
 import { DatasetMetadata, TimeSeriesPoint } from '../../types/dataset';
+import { fetchClimateUpstream } from '../fetchUpstream';
 import { BaseDataProvider } from './base';
+
+/**
+ * Parses NOAA NCEI Climate-at-a-Glance JSON payload (`{ data: { "1880": { departure: -0.19 }, ... } }`)
+ */
+export function parseNoaaGlobalTempJson(json: unknown): TimeSeriesPoint[] {
+  const dataObj = (json as { data?: Record<string, unknown> } | null)?.data;
+  if (!dataObj || typeof dataObj !== 'object') {
+    throw new Error('Structure JSON NOAA NCEI inattendue');
+  }
+
+  const points: TimeSeriesPoint[] = [];
+  for (const [key, entry] of Object.entries(dataObj)) {
+    const year = key.substring(0, 4);
+    let rawVal: unknown = entry;
+    if (typeof entry === 'object' && entry !== null) {
+      const rec = entry as Record<string, unknown>;
+      if ('departure' in rec) {
+        rawVal = rec.departure;
+      } else if ('value' in rec) {
+        rawVal = rec.value;
+      }
+    }
+    const val = parseFloat(String(rawVal));
+    if (/^\d{4}$/.test(year) && !isNaN(val)) {
+      points.push({
+        timestamp: year,
+        value: Number(val.toFixed(2)),
+        qualityFlag: 'valid',
+      });
+    }
+  }
+
+  return points.sort((a, b) => parseInt(a.timestamp, 10) - parseInt(b.timestamp, 10));
+}
+
+/**
+ * Parses Berkeley Earth `Land_and_Ocean_complete.txt` (first section: air temperatures over sea ice).
+ * Aggregates complete 12-month years into annual temperature anomalies.
+ */
+export function parseBerkeleyEarthText(text: string): TimeSeriesPoint[] {
+  const lines = text.split('\n');
+  const yearBuckets = new Map<string, { values: number[]; uncertainties: number[] }>();
+  let prevYear = -1;
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('%')) continue;
+    const parts = trimmed.split(/\s+/);
+    // Format: Year(0) Month(1) Monthly_Anomaly(2) Monthly_Unc(3) ...
+    if (parts.length >= 4 && /^\d{4}$/.test(parts[0]) && /^\d{1,2}$/.test(parts[1])) {
+      const yearNum = parseInt(parts[0], 10);
+      // Stop when the second table starts (water-over-ice restarts at 1850 after 2024+)
+      if (prevYear > 1900 && yearNum < prevYear - 10) {
+        break;
+      }
+      prevYear = yearNum;
+
+      const val = parseFloat(parts[2]);
+      const unc = parseFloat(parts[3]);
+      if (!isNaN(val)) {
+        const bucket = yearBuckets.get(parts[0]) || { values: [], uncertainties: [] };
+        bucket.values.push(val);
+        if (!isNaN(unc)) bucket.uncertainties.push(unc);
+        yearBuckets.set(parts[0], bucket);
+      }
+    }
+  }
+
+  const points: TimeSeriesPoint[] = [];
+  for (const [year, bucket] of yearBuckets.entries()) {
+    if (bucket.values.length === 12) {
+      const avg = bucket.values.reduce((sum, v) => sum + v, 0) / 12;
+      const avgUnc =
+        bucket.uncertainties.length > 0
+          ? bucket.uncertainties.reduce((sum, v) => sum + v, 0) / bucket.uncertainties.length
+          : undefined;
+      points.push({
+        timestamp: year,
+        value: Number(avg.toFixed(2)),
+        uncertainty: avgUnc !== undefined ? Number(avgUnc.toFixed(3)) : undefined,
+        qualityFlag: 'valid',
+      });
+    }
+  }
+
+  return points.sort((a, b) => parseInt(a.timestamp, 10) - parseInt(b.timestamp, 10));
+}
 
 export class GistempProvider extends BaseDataProvider {
   id = 'temp-nasa-gistemp';
@@ -36,12 +124,12 @@ export class GistempProvider extends BaseDataProvider {
   async fetchData(options?: FetchOptions): Promise<TimeSeriesPoint[]> {
     const isMonthly = options?.frequency === 'monthly';
     const url = 'https://data.giss.nasa.gov/gistemp/tabledata_v4/GLB.Ts+dSST.csv';
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 6000);
 
     try {
-      const response = await fetch(url, { signal: controller.signal });
-      clearTimeout(timeoutId);
+      const response = await fetchClimateUpstream(url, {
+        timeoutMs: 8000,
+        forceRefresh: options?.forceRefresh,
+      });
 
       if (!response.ok) throw new Error(`GISTEMP HTTP ${response.status}`);
       const text = await response.text();
@@ -88,24 +176,10 @@ export class GistempProvider extends BaseDataProvider {
       }
 
       if (points.length > (isMonthly ? 200 : 50)) {
-        const sorted = points.sort((a, b) => a.timestamp.localeCompare(b.timestamp));
-        const lastPoint = sorted[sorted.length - 1];
-        if (isMonthly) {
-          GISTEMP_MONTHLY_METADATA.lastObservationDate = lastPoint.timestamp;
-          GISTEMP_MONTHLY_METADATA.endDate = lastPoint.timestamp;
-          GISTEMP_MONTHLY_METADATA.lastSuccessfulFetch = new Date().toISOString();
-          GISTEMP_MONTHLY_METADATA.retrievedAt = new Date().toISOString();
-        } else {
-          GISTEMP_METADATA.lastObservationDate = lastPoint.timestamp;
-          GISTEMP_METADATA.endDate = lastPoint.timestamp;
-          GISTEMP_METADATA.lastSuccessfulFetch = new Date().toISOString();
-          GISTEMP_METADATA.retrievedAt = new Date().toISOString();
-        }
-        return sorted;
+        return points.sort((a, b) => a.timestamp.localeCompare(b.timestamp));
       }
       throw new Error('GISTEMP CSV données insuffisantes');
     } catch (err) {
-      clearTimeout(timeoutId);
       throw new Error(`Échec du téléchargement NASA GISTEMP: ${(err as Error).message}`);
     }
   }
@@ -189,49 +263,22 @@ export class NoaaGlobalTempProvider extends BaseDataProvider {
 
     for (const yearTarget of candidateYears) {
       const url = `https://www.ncei.noaa.gov/access/monitoring/climate-at-a-glance/global/time-series/globe/land_ocean/12/12/${startYear}-${yearTarget}.json`;
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 6000);
 
       try {
-        const response = await fetch(url, { signal: controller.signal });
-        clearTimeout(timeoutId);
+        const response = await fetchClimateUpstream(url, {
+          timeoutMs: 8000,
+          forceRefresh: options?.forceRefresh,
+          headers: { Accept: 'application/json' },
+        });
 
         if (!response.ok) throw new Error(`NOAA NCEI HTTP ${response.status}`);
         const json = await response.json();
-        const dataObj = json?.data;
-
-        if (!dataObj || typeof dataObj !== 'object') {
-          throw new Error('Structure JSON NOAA NCEI inattendue');
-        }
-
-        const points: TimeSeriesPoint[] = [];
-        for (const [key, entry] of Object.entries(dataObj)) {
-          // key is YYYY12 or YYYYMM
-          const year = key.substring(0, 4);
-          const val = typeof entry === 'object' && entry !== null && 'value' in entry
-            ? parseFloat((entry as any).value)
-            : parseFloat(entry as any);
-
-          if (/^\d{4}$/.test(year) && !isNaN(val)) {
-            points.push({
-              timestamp: year,
-              value: Number(val.toFixed(2)),
-              qualityFlag: 'valid',
-            });
-          }
-        }
+        const points = parseNoaaGlobalTempJson(json);
 
         if (points.length > 50) {
-          const sorted = points.sort((a, b) => parseInt(a.timestamp, 10) - parseInt(b.timestamp, 10));
-          const lastPoint = sorted[sorted.length - 1];
-          NOAA_TEMPANOMALY_METADATA.lastObservationDate = lastPoint.timestamp;
-          NOAA_TEMPANOMALY_METADATA.endDate = lastPoint.timestamp;
-          NOAA_TEMPANOMALY_METADATA.lastSuccessfulFetch = new Date().toISOString();
-          NOAA_TEMPANOMALY_METADATA.retrievedAt = new Date().toISOString();
-          return sorted;
+          return points;
         }
       } catch (err) {
-        clearTimeout(timeoutId);
         lastError = err as Error;
       }
     }
@@ -258,51 +305,22 @@ export class BerkeleyEarthProvider extends BaseDataProvider {
 
   async fetchData(options?: FetchOptions): Promise<TimeSeriesPoint[]> {
     const url = 'https://berkeley-earth-temperature.s3.us-west-1.amazonaws.com/Global/Land_and_Ocean_complete.txt';
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 6000);
 
     try {
-      const response = await fetch(url, { signal: controller.signal });
-      clearTimeout(timeoutId);
+      const response = await fetchClimateUpstream(url, {
+        timeoutMs: 9000,
+        forceRefresh: options?.forceRefresh,
+      });
 
       if (!response.ok) throw new Error(`Berkeley Earth HTTP ${response.status}`);
       const text = await response.text();
-      const lines = text.split('\n');
-      const points: TimeSeriesPoint[] = [];
-
-      // Parse annual summary section (lines starting with year and has annual anomaly)
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed || trimmed.startsWith('%')) continue;
-        const parts = trimmed.split(/\s+/);
-        // Annual format: Year Annual_Anomaly Uncertainty
-        if (parts.length >= 3 && /^\d{4}$/.test(parts[0])) {
-          const year = parts[0];
-          const val = parseFloat(parts[1]);
-          const unc = parseFloat(parts[2]);
-          if (!isNaN(val)) {
-            points.push({
-              timestamp: year,
-              value: Number(val.toFixed(2)),
-              uncertainty: isNaN(unc) ? undefined : unc,
-              qualityFlag: 'valid',
-            });
-          }
-        }
-      }
+      const points = parseBerkeleyEarthText(text);
 
       if (points.length > 50) {
-        const sorted = points.sort((a, b) => parseInt(a.timestamp, 10) - parseInt(b.timestamp, 10));
-        const lastPoint = sorted[sorted.length - 1];
-        BERKELEY_TEMP_METADATA.lastObservationDate = lastPoint.timestamp;
-        BERKELEY_TEMP_METADATA.endDate = lastPoint.timestamp;
-        BERKELEY_TEMP_METADATA.lastSuccessfulFetch = new Date().toISOString();
-        BERKELEY_TEMP_METADATA.retrievedAt = new Date().toISOString();
-        return sorted;
+        return points;
       }
       throw new Error('Berkeley Earth données insuffisantes');
     } catch (err) {
-      clearTimeout(timeoutId);
       throw new Error(`Échec du téléchargement Berkeley Earth: ${(err as Error).message}`);
     }
   }

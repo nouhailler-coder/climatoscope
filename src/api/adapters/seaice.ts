@@ -18,6 +18,7 @@ import {
 } from '../../data/baseline/seaice-nsidc';
 import { FetchOptions } from '../../types/api';
 import { DatasetMetadata, TimeSeriesPoint } from '../../types/dataset';
+import { fetchClimateUpstream } from '../fetchUpstream';
 import { BaseDataProvider } from './base';
 
 export interface NsidcParseOptions {
@@ -192,15 +193,15 @@ export function parseNsidcMonthlyCsv(
 async function fetchNsidcSeries(
   urls: string[],
   fallbackFn: () => TimeSeriesPoint[],
-  options?: NsidcParseOptions
+  options?: NsidcParseOptions,
+  forceRefresh?: boolean
 ): Promise<TimeSeriesPoint[]> {
   for (const url of urls) {
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 6000);
-
-      const response = await fetch(url, { signal: controller.signal });
-      clearTimeout(timeoutId);
+      const response = await fetchClimateUpstream(url, {
+        timeoutMs: 8000,
+        forceRefresh,
+      });
 
       if (response.ok) {
         const text = await response.text();
@@ -251,15 +252,22 @@ export class SeaIceProvider extends BaseDataProvider {
    */
   async fetchData(options?: FetchOptions): Promise<TimeSeriesPoint[]> {
     const urls = [
-      'https://masie_web.apps.nsidc.org/pub/DATASETS/NOAA/G02135/north/monthly/data/N_09_extent_v3.0.csv',
+      'https://noaadata.apps.nsidc.org/NOAA/G02135/north/monthly/data/N_09_extent_v4.0.csv',
+      'https://masie_web.apps.nsidc.org/pub/DATASETS/NOAA/G02135/north/monthly/data/N_09_extent_v4.0.csv',
       'https://noaadata.apps.nsidc.org/NOAA/G02135/north/monthly/data/N_09_extent_v3.0.csv',
+      'https://masie_web.apps.nsidc.org/pub/DATASETS/NOAA/G02135/north/monthly/data/N_09_extent_v3.0.csv',
     ];
-    return fetchNsidcSeries(urls, getArcticSeptData, {
-      targetMonth: 9,
-      targetRegion: 'N',
-      variable: 'extent',
-      timestampFormat: 'year',
-    });
+    return fetchNsidcSeries(
+      urls,
+      getArcticSeptData,
+      {
+        targetMonth: 9,
+        targetRegion: 'N',
+        variable: 'extent',
+        timestampFormat: 'year',
+      },
+      options?.forceRefresh
+    );
   }
 
   /**
@@ -267,15 +275,22 @@ export class SeaIceProvider extends BaseDataProvider {
    */
   async fetchAntarcticData(options?: FetchOptions): Promise<TimeSeriesPoint[]> {
     const urls = [
-      'https://masie_web.apps.nsidc.org/pub/DATASETS/NOAA/G02135/south/monthly/data/S_02_extent_v3.0.csv',
+      'https://noaadata.apps.nsidc.org/NOAA/G02135/south/monthly/data/S_02_extent_v4.0.csv',
+      'https://masie_web.apps.nsidc.org/pub/DATASETS/NOAA/G02135/south/monthly/data/S_02_extent_v4.0.csv',
       'https://noaadata.apps.nsidc.org/NOAA/G02135/south/monthly/data/S_02_extent_v3.0.csv',
+      'https://masie_web.apps.nsidc.org/pub/DATASETS/NOAA/G02135/south/monthly/data/S_02_extent_v3.0.csv',
     ];
-    return fetchNsidcSeries(urls, getAntarcticFebData, {
-      targetMonth: 2,
-      targetRegion: 'S',
-      variable: 'extent',
-      timestampFormat: 'year',
-    });
+    return fetchNsidcSeries(
+      urls,
+      getAntarcticFebData,
+      {
+        targetMonth: 2,
+        targetRegion: 'S',
+        variable: 'extent',
+        timestampFormat: 'year',
+      },
+      options?.forceRefresh
+    );
   }
 
   /**
@@ -283,15 +298,22 @@ export class SeaIceProvider extends BaseDataProvider {
    */
   async fetchArcticMarchData(options?: FetchOptions): Promise<TimeSeriesPoint[]> {
     const urls = [
-      'https://masie_web.apps.nsidc.org/pub/DATASETS/NOAA/G02135/north/monthly/data/N_03_extent_v3.0.csv',
+      'https://noaadata.apps.nsidc.org/NOAA/G02135/north/monthly/data/N_03_extent_v4.0.csv',
+      'https://masie_web.apps.nsidc.org/pub/DATASETS/NOAA/G02135/north/monthly/data/N_03_extent_v4.0.csv',
       'https://noaadata.apps.nsidc.org/NOAA/G02135/north/monthly/data/N_03_extent_v3.0.csv',
+      'https://masie_web.apps.nsidc.org/pub/DATASETS/NOAA/G02135/north/monthly/data/N_03_extent_v3.0.csv',
     ];
-    return fetchNsidcSeries(urls, getArcticMarchData, {
-      targetMonth: 3,
-      targetRegion: 'N',
-      variable: 'extent',
-      timestampFormat: 'year',
-    });
+    return fetchNsidcSeries(
+      urls,
+      getArcticMarchData,
+      {
+        targetMonth: 3,
+        targetRegion: 'N',
+        variable: 'extent',
+        timestampFormat: 'year',
+      },
+      options?.forceRefresh
+    );
   }
 
   /**

@@ -1,16 +1,19 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AlertCircle,
   Calculator,
+  CheckCircle2,
   Clock,
   Database,
   ExternalLink,
   Radio,
+  RefreshCw,
   Search,
+  Server,
   Trash2,
 } from 'lucide-react';
-import { datasetService } from '../services/dataset-service';
+import { CatalogEntry, datasetService } from '../services/dataset-service';
 import { dbService } from '../services/db';
-import { DatasetMetadata } from '../types/dataset';
 import { StatusBadge } from '../components/common/StatusBadge';
 import { ContextualBanner } from '../components/common/ContextualBanner';
 import { HelpTooltip } from '../components/common/HelpTooltip';
@@ -20,39 +23,127 @@ import { localizeDatasetMetadata } from '../i18n/datasetTranslations';
 
 type FilterCategory = 'all' | 'live' | 'historical' | 'derived';
 
+function formatExtractionTimestamp(iso: string | undefined, language: 'fr' | 'en'): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return iso;
+  return d.toLocaleString(language === 'en' ? 'en-US' : 'fr-FR', {
+    year: 'numeric',
+    month: 'short',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 export const SourcesPage: React.FC = () => {
   const { language, tr } = useLanguage();
-  const [catalog, setCatalog] = useState<DatasetMetadata[]>([]);
+  const [catalog, setCatalog] = useState<CatalogEntry[]>([]);
   const [cacheCount, setCacheCount] = useState<number>(0);
   const [clearing, setClearing] = useState<boolean>(false);
   const [confirmClear, setConfirmClear] = useState<boolean>(false);
+  const [refreshingAll, setRefreshingAll] = useState<boolean>(false);
+  const [refreshingId, setRefreshingId] = useState<string | null>(null);
+  const [syncProgress, setSyncProgress] = useState<{ done: number; total: number } | null>(null);
   const [activeFilter, setActiveFilter] = useState<FilterCategory>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const mountedRef = useRef<boolean>(true);
 
-  const loadData = async () => {
-    const list = await datasetService.getAllCatalogMetadata();
-    setCatalog(list);
-    const cached = await dbService.getAllDatasets();
-    setCacheCount(cached.length);
-  };
+  const loadSnapshot = useCallback(async (): Promise<CatalogEntry[]> => {
+    const [list, cached] = await Promise.all([
+      datasetService.getAllCatalogStatuses(),
+      dbService.getAllDatasets(),
+    ]);
+    if (mountedRef.current) {
+      setCatalog(list);
+      setCacheCount(cached.length);
+    }
+    return list;
+  }, []);
+
+  const syncFeeds = useCallback(
+    async (forceRefresh: boolean) => {
+      if (mountedRef.current) {
+        setRefreshingAll(true);
+        setSyncProgress(null);
+      }
+      try {
+        await datasetService.refreshCatalogMetadata({
+          forceRefresh,
+          onProgress: (done, total) => {
+            if (!mountedRef.current) return;
+            setSyncProgress({ done, total });
+            // Incrementally update cards as live 2026 observations resolve
+            if (done % 3 === 0 || done === total) {
+              void loadSnapshot();
+            }
+          },
+        });
+      } finally {
+        await loadSnapshot();
+        if (mountedRef.current) {
+          setRefreshingAll(false);
+          setSyncProgress(null);
+        }
+      }
+    },
+    [loadSnapshot]
+  );
 
   useEffect(() => {
-    loadData();
-  }, []);
+    mountedRef.current = true;
+    void (async () => {
+      const initial = await loadSnapshot();
+      const needsInitialSync = initial.some(
+        (entry) =>
+          entry.supportsLiveSync &&
+          (entry.status === 'embedded_historical' || entry.status === 'stale_cache' || entry.status === 'error')
+      );
+      if (needsInitialSync && mountedRef.current) {
+        await syncFeeds(false);
+      }
+    })();
+
+    return () => {
+      mountedRef.current = false;
+    };
+  }, [loadSnapshot, syncFeeds]);
+
+  const handleRefreshAll = async () => {
+    if (refreshingAll) return;
+    await syncFeeds(true);
+  };
+
+  const handleRefreshOne = async (datasetId: string) => {
+    if (refreshingAll || refreshingId) return;
+    setRefreshingId(datasetId);
+    try {
+      await datasetService.getDataset(datasetId, true);
+      await loadSnapshot();
+    } finally {
+      if (mountedRef.current) {
+        setRefreshingId(null);
+      }
+    }
+  };
 
   const handleClearCache = async () => {
     setClearing(true);
-    await dbService.clearCache();
-    await loadData();
+    await datasetService.clearAllCaches();
+    await loadSnapshot();
     setClearing(false);
     setConfirmClear(false);
   };
 
-  const localizedCatalog = catalog.map((meta) => localizeDatasetMetadata(meta, language));
+  const localizedCatalog = catalog.map((entry) => ({
+    ...entry,
+    metadata: localizeDatasetMetadata(entry.metadata, language),
+  }));
 
-  const filteredCatalog = localizedCatalog.filter((meta) => {
-    if (activeFilter === 'live' && meta.provenanceType !== 'live_feed') return false;
-    if (activeFilter === 'historical' && meta.provenanceType !== 'embedded_historical') return false;
+  const filteredCatalog = localizedCatalog.filter((entry) => {
+    const meta = entry.metadata;
+    if (activeFilter === 'live' && !entry.supportsLiveSync) return false;
+    if (activeFilter === 'historical' && entry.supportsLiveSync) return false;
     if (activeFilter === 'derived' && !meta.isDerived) return false;
 
     if (searchQuery.trim()) {
@@ -67,9 +158,17 @@ export const SourcesPage: React.FC = () => {
     return true;
   });
 
-  const countLive = localizedCatalog.filter((m) => m.provenanceType === 'live_feed').length;
-  const countHist = localizedCatalog.filter((m) => m.provenanceType === 'embedded_historical').length;
-  const countDerived = localizedCatalog.filter((m) => m.isDerived).length;
+  const countLiveCapable = localizedCatalog.filter((e) => e.supportsLiveSync).length;
+  const countLiveSynced = localizedCatalog.filter(
+    (e) => e.supportsLiveSync && (e.status === 'live' || e.status === 'recent_cache')
+  ).length;
+  const countHist = localizedCatalog.filter((e) => !e.supportsLiveSync).length;
+  const countDerived = localizedCatalog.filter((e) => e.metadata.isDerived).length;
+
+  const latestObservationAcrossAll = localizedCatalog.reduce<string>((latest, entry) => {
+    const obs = entry.metadata.lastObservationDate || entry.metadata.endDate || '';
+    return obs > latest ? obs : latest;
+  }, '');
 
   const getFrequencyLabel = (freq: string) => {
     if (freq === 'annual') return tr('annuelle', 'annual');
@@ -85,26 +184,46 @@ export const SourcesPage: React.FC = () => {
         category={tr('Outils & Données', 'Tools & Data')}
         title={tr('Sources & traçabilité scientifique', 'Sources & Scientific Provenance')}
         description={tr(
-          'Registre complet des jeux de données : organisme émetteur, date de dernière observation, méthode de récupération et statut de provenance.',
-          'Complete dataset registry: issuing institution, latest observation date, retrieval method, and provenance status.'
+          'Registre complet des jeux de données : organisme émetteur, date de dernière observation synchronisée en direct via le proxy serveur et statut de provenance.',
+          'Complete dataset registry: issuing institution, latest observation date synchronized live via the server proxy, and provenance status.'
         )}
         helpTitle={tr('Traçabilité de bout en bout', 'End-to-end provenance')}
         helpContent={tr(
-          'Chaque série distingue explicitement les flux réseau en direct (live_feed), les archives historiques embarquées hors ligne (embedded_historical) et les séries dérivées.',
-          'Every series explicitly distinguishes live network feeds (live_feed), offline embedded historical archives (embedded_historical), and derived datasets.'
+          'Les flux réseau en direct sont interrogés via le proxy serveur (/api/climate-proxy) afin de contourner les blocages CORS des dépôts NOAA, NASA, LASP et NSIDC et d’afficher les dernières observations disponibles (2026).',
+          'Live feeds are queried through the server-side proxy (/api/climate-proxy) to bypass browser CORS restrictions on NOAA, NASA, LASP, and NSIDC repositories and display the latest available observations (2026).'
         )}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleRefreshAll}
+              disabled={refreshingAll || clearing}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#365C4A] hover:bg-[#2B4B3C] dark:bg-[#6FA186] dark:hover:bg-[#5E8F74] text-white dark:text-[#111614] text-xs font-medium transition-colors cursor-pointer disabled:opacity-60"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${refreshingAll ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+              <span>
+                {refreshingAll
+                  ? syncProgress
+                    ? tr(
+                        `Synchronisation (${syncProgress.done}/${syncProgress.total})…`,
+                        `Syncing (${syncProgress.done}/${syncProgress.total})…`
+                      )
+                    : tr('Synchronisation en cours…', 'Syncing live feeds…')
+                  : tr('Actualiser les flux en direct', 'Refresh live feeds')}
+              </span>
+            </button>
+
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] text-xs font-mono text-[#526059] dark:text-[#B8C4BD] tabular-nums">
               <Database className="w-3.5 h-3.5 text-[#365C4A] dark:text-[#8CAE96]" aria-hidden="true" />
-              <span>
-                {tr(`Cache : ${cacheCount} jeux`, `Cache: ${cacheCount} sets`)}
-              </span>
+              <span>{tr(`Cache : ${cacheCount} jeux`, `Cache: ${cacheCount} sets`)}</span>
               <HelpTooltip
                 title={tr('Cache local IndexedDB', 'Local IndexedDB Cache')}
                 content={tr(
-                  'Nombre de jeux de données actuellement enregistrés sur votre appareil pour permettre une consultation instantanée même sans connexion Internet. Vider le cache force un nouveau téléchargement.',
-                  'Number of datasets currently stored on your device for instant offline viewing. Clearing the cache forces fresh downloads from official feeds.'
+                  'Nombre de jeux de données synchronisés et enregistrés sur votre appareil pour une consultation hors ligne instantanée.',
+                  'Number of synchronized datasets stored locally for instant offline access.'
                 )}
               />
             </div>
@@ -113,7 +232,7 @@ export const SourcesPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setConfirmClear(true)}
-                disabled={clearing || cacheCount === 0}
+                disabled={clearing || refreshingAll || cacheCount === 0}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F8EDE9] dark:bg-[#311E19] hover:bg-[#F3DFD8] dark:hover:bg-[#3E2620] text-[#A65339] dark:text-[#E5987F] border border-[#E8CEC6] dark:border-[#54342B] text-xs font-medium transition-colors cursor-pointer disabled:opacity-40"
               >
                 <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -145,6 +264,69 @@ export const SourcesPage: React.FC = () => {
         }
       />
 
+      {/* Live Proxy & Sync Summary Strip */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] rounded-2xl p-4 flex items-start gap-3">
+          <div className="p-2 rounded-xl bg-[#EAF2EE] dark:bg-[#1C2D24] text-[#365C4A] dark:text-[#8CAE96]">
+            <Server className="w-4 h-4" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <span className="text-[11px] uppercase tracking-wider text-[#78847D] dark:text-[#98A59E] block">
+              {tr('Relais proxy serveur', 'Server-side proxy relay')}
+            </span>
+            <strong className="text-sm font-semibold text-[#26352F] dark:text-[#EDF1EE] block mt-0.5">
+              {tr(
+                `${countLiveSynced} / ${countLiveCapable} flux synchronisés`,
+                `${countLiveSynced} / ${countLiveCapable} feeds synced`
+              )}
+            </strong>
+            <span className="text-xs text-[#526059] dark:text-[#98A59E] block mt-0.5">
+              {tr('Contournement CORS sécurisé via /api/climate-proxy', 'CORS-free relay via /api/climate-proxy')}
+            </span>
+          </div>
+        </div>
+
+        <div className="bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] rounded-2xl p-4 flex items-start gap-3">
+          <div className="p-2 rounded-xl bg-[#EAF2F5] dark:bg-[#1A2830] text-[#456D82] dark:text-[#86B3CB]">
+            <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <span className="text-[11px] uppercase tracking-wider text-[#78847D] dark:text-[#98A59E] block">
+              {tr('Observation la plus récente', 'Latest observation in registry')}
+            </span>
+            <strong className="text-sm font-mono font-semibold text-[#365C4A] dark:text-[#8CAE96] block mt-0.5 tabular-nums">
+              {latestObservationAcrossAll || '—'}
+            </strong>
+            <span className="text-xs text-[#526059] dark:text-[#98A59E] block mt-0.5">
+              {tr('Horodatage réel extrait des flux officiels', 'Real timestamp parsed from official feeds')}
+            </span>
+          </div>
+        </div>
+
+        <div className="bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] rounded-2xl p-4 flex items-start gap-3">
+          <div className="p-2 rounded-xl bg-[#F0F3EF] dark:bg-[#222926] text-[#5C6962] dark:text-[#B1BDB6]">
+            <Clock className="w-4 h-4" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <span className="text-[11px] uppercase tracking-wider text-[#78847D] dark:text-[#98A59E] block">
+              {tr('Couverture du catalogue', 'Catalog composition')}
+            </span>
+            <strong className="text-sm font-semibold text-[#26352F] dark:text-[#EDF1EE] block mt-0.5">
+              {tr(
+                `${localizedCatalog.length} séries scientifiques`,
+                `${localizedCatalog.length} scientific series`
+              )}
+            </strong>
+            <span className="text-xs text-[#526059] dark:text-[#98A59E] block mt-0.5">
+              {tr(
+                `${countLiveCapable} flux directs · ${countHist} archives`,
+                `${countLiveCapable} live feeds · ${countHist} archives`
+              )}
+            </span>
+          </div>
+        </div>
+      </div>
+
       {/* Filter and Search Bar */}
       <div className="bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] rounded-2xl p-3 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1 text-xs">
@@ -156,7 +338,7 @@ export const SourcesPage: React.FC = () => {
             },
             {
               id: 'live' as FilterCategory,
-              label: tr(`En direct (${countLive})`, `Live (${countLive})`),
+              label: tr(`En direct (${countLiveCapable})`, `Live feeds (${countLiveCapable})`),
               icon: <Radio className="w-3.5 h-3.5" aria-hidden="true" />,
             },
             {
@@ -190,8 +372,8 @@ export const SourcesPage: React.FC = () => {
           <HelpTooltip
             title={tr('Filtres de provenance', 'Provenance filters')}
             content={tr(
-              'Filtrez les séries par origine : flux réseau en direct (live_feed), archives historiques embarquées hors ligne (embedded_historical) ou séries calculées.',
-              'Filter datasets by origin: live network feeds (live_feed), offline embedded historical archives (embedded_historical), or derived calculations.'
+              'Filtrez les séries par origine : flux réseau en direct, archives historiques embarquées hors ligne ou séries calculées.',
+              'Filter datasets by origin: live network feeds, offline embedded historical archives, or derived calculations.'
             )}
           />
         </div>
@@ -235,9 +417,10 @@ export const SourcesPage: React.FC = () => {
         />
       ) : (
         <div className="grid grid-cols-1 gap-5">
-          {filteredCatalog.map((meta) => {
-            const status = meta.provenanceType === 'embedded_historical' ? 'embedded_historical' : 'live';
+          {filteredCatalog.map((entry) => {
+            const meta = entry.metadata;
             const lastObs = meta.lastObservationDate || meta.endDate;
+            const effectiveStatus = refreshingId === meta.id ? 'syncing' : entry.status;
 
             return (
               <article
@@ -265,15 +448,30 @@ export const SourcesPage: React.FC = () => {
                   </div>
 
                   <StatusBadge
-                    status={status}
+                    status={effectiveStatus}
                     lastObservationDate={lastObs}
                     retrievedAt={meta.retrievedAt}
+                    lastUpdated={entry.lastUpdated}
+                    allowRefreshWhenFallback={entry.supportsLiveSync}
+                    onRefresh={entry.supportsLiveSync ? () => handleRefreshOne(meta.id) : undefined}
                   />
                 </div>
 
                 <p className="text-xs sm:text-sm text-[#526059] dark:text-[#B8C4BD] leading-relaxed">
                   {meta.description}
                 </p>
+
+                {entry.lastError && (
+                  <div className="flex items-start gap-2 rounded-xl bg-[#F8EDE9] dark:bg-[#311E19] border border-[#E8CEC6] dark:border-[#54342B] px-3 py-2 text-xs text-[#A65339] dark:text-[#E5987F]">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>
+                      {tr(
+                        `Flux distant temporairement indisponible (${entry.lastError}) — affichage des observations archivées vérifiées.`,
+                        `Upstream feed temporarily unavailable (${entry.lastError}) — displaying verified archived baseline.`
+                      )}
+                    </span>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs font-mono tabular-nums">
                   <div className="bg-[#F7F8F5] dark:bg-[#171E1B] p-3 rounded-xl border border-[#E7EBE6] dark:border-[#28322D]">
@@ -284,7 +482,7 @@ export const SourcesPage: React.FC = () => {
                       {lastObs}
                     </strong>
                     <span className="text-[11px] text-[#78847D] dark:text-[#98A59E] block">
-                      {meta.startDate} → {lastObs}
+                      {meta.startDate} → {lastObs} ({entry.pointCount} pts)
                     </span>
                   </div>
 
@@ -292,10 +490,13 @@ export const SourcesPage: React.FC = () => {
                     <span className="font-sans text-[#78847D] dark:text-[#98A59E] block text-[11px]">
                       {tr('Date d’extraction', 'Extraction date')}
                     </span>
-                    <strong className="text-sm text-[#26352F] dark:text-[#EDF1EE] block mt-0.5">
-                      {meta.retrievedAt}
+                    <strong
+                      className="text-xs font-sans text-[#26352F] dark:text-[#EDF1EE] block mt-1"
+                      title={meta.retrievedAt}
+                    >
+                      {formatExtractionTimestamp(meta.retrievedAt, language)}
                     </strong>
-                    <span className="text-[11px] text-[#78847D] dark:text-[#98A59E] block">
+                    <span className="text-[11px] text-[#78847D] dark:text-[#98A59E] block mt-0.5">
                       {tr('Fréq. :', 'Freq.:')} {getFrequencyLabel(meta.frequency)}
                     </span>
                   </div>
@@ -305,11 +506,13 @@ export const SourcesPage: React.FC = () => {
                       {tr('Mode de provenance', 'Provenance mode')}
                     </span>
                     <strong className="text-xs font-sans text-[#26352F] dark:text-[#EDF1EE] block mt-0.5">
-                      {meta.provenanceType === 'live_feed'
-                        ? tr('Flux réseau en direct', 'Live network feed')
-                        : meta.provenanceType === 'embedded_historical'
-                        ? tr('Historique embarqué', 'Embedded historical archive')
-                        : tr('Calcul dérivé', 'Derived calculation')}
+                      {entry.status === 'live' || entry.status === 'recent_cache'
+                        ? tr('Flux en direct via proxy', 'Live feed via proxy')
+                        : entry.status === 'stale_cache'
+                        ? tr('Cache local à actualiser', 'Local cache (stale)')
+                        : meta.provenanceType === 'derived'
+                        ? tr('Calcul dérivé', 'Derived calculation')
+                        : tr('Historique embarqué', 'Embedded historical archive')}
                     </strong>
                     <span className="text-[11px] font-sans text-[#78847D] dark:text-[#98A59E] block truncate">
                       {meta.license || tr('Domaine public / Open Data', 'Public Domain / Open Data')}
@@ -382,21 +585,21 @@ export const SourcesPage: React.FC = () => {
           'Provenance Architecture, Open Data & Integrity'
         )}
         summary={tr(
-          "ClimatOSCOPE conserve la traçabilité de chaque observation jusqu'aux dépôts publics des instituts scientifiques.",
-          'ClimatOSCOPE maintains full traceability of every observation back to public repositories of scientific institutes.'
+          "ClimatOSCOPE conserve la traçabilité de chaque observation jusqu'aux dépôts publics des instituts scientifiques via un proxy serveur dédié.",
+          'ClimatOSCOPE maintains full traceability of every observation back to public repositories of scientific institutes via a dedicated server proxy.'
         )}
         sourceOrg="NASA, NOAA, Berkeley Earth, LASP, SILSO, NSIDC, ECMWF"
         methodologyNote={tr(
-          'Séparation stricte entre flux en direct (live_feed), archives historiques vérifiées (embedded_historical) et calculs dérivés (isDerived).',
-          'Strict separation between live network feeds (live_feed), verified historical archives (embedded_historical), and derived calculations (isDerived).'
+          'Séparation stricte entre flux en direct via proxy, cache local IndexedDB, archives historiques vérifiées et calculs dérivés.',
+          'Strict separation between live proxy feeds, local IndexedDB cache, verified historical archives, and derived calculations.'
         )}
         keyTakeaway={tr(
           'Toutes les valeurs brutes proviennent de jeux de données ouverts et restent vérifiables à la source.',
           'All raw values come from open scientific datasets and remain independently verifiable at the source.'
         )}
         howItWorks={tr(
-          'Filtrez le catalogue par statut (En direct, Historiques, Dérivées), effectuez une recherche par mot-clé, ouvrez les méthodes de calcul ou videz le cache IndexedDB pour forcer un rafraîchissement.',
-          'Filter the catalog by status (Live, Historical, Derived), search by keyword, inspect calculation formulas, or clear the IndexedDB cache to force fresh downloads.'
+          'Cliquez sur « Actualiser les flux en direct » (ou sur l’icône d’une carte) pour interroger les dépôts NOAA/NASA/NSIDC/LASP 2026 via /api/climate-proxy et mettre à jour le cache local.',
+          'Click "Refresh live feeds" (or a card refresh icon) to query 2026 NOAA/NASA/NSIDC/LASP repositories through /api/climate-proxy and update the local cache.'
         )}
         defaultOpen={false}
       />

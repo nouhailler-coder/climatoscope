@@ -16,7 +16,65 @@ import {
 } from '../../data/baseline/ghg-noaa-ch4-n2o';
 import { FetchOptions } from '../../types/api';
 import { DatasetMetadata, TimeSeriesPoint } from '../../types/dataset';
+import { fetchClimateUpstream } from '../fetchUpstream';
 import { BaseDataProvider } from './base';
+
+/**
+ * Parses NOAA GML monthly N2O file (`n2o_mm_gl.txt`: year month decimal average trend ...)
+ */
+export function parseNoaaN2oMonthlyText(text: string): TimeSeriesPoint[] {
+  const lines = text.split('\n');
+  const points: TimeSeriesPoint[] = [];
+
+  for (const line of lines) {
+    if (line.startsWith('#') || !line.trim()) continue;
+    const parts = line.trim().split(/\s+/);
+    // columns: year(0), month(1), decimal(2), average(3), average_unc(4), trend(5), trend_unc(6)
+    if (parts.length >= 4 && /^\d{4}$/.test(parts[0])) {
+      const year = parts[0];
+      const monthNum = parseInt(parts[1], 10);
+      if (isNaN(monthNum) || monthNum < 1 || monthNum > 12) continue;
+      const month = monthNum.toString().padStart(2, '0');
+      const value = parseFloat(parts[3]);
+      if (!isNaN(value) && value > 250 && value < 500) {
+        points.push({
+          timestamp: `${year}-${month}`,
+          value,
+          qualityFlag: 'valid',
+        });
+      }
+    }
+  }
+
+  return points;
+}
+
+/**
+ * Parses NOAA GML official AGGI CSV (`AGGI_Table.csv`: Year,CO2,CH4,N2O,CFC*,HCFC,HFC,Total,CO2-eq,AGGI,%change)
+ */
+export function parseNoaaAggiCsv(text: string): TimeSeriesPoint[] {
+  const lines = text.split('\n');
+  const points: TimeSeriesPoint[] = [];
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#') || !/^\d{4},/.test(trimmed)) continue;
+    const parts = trimmed.split(',').map((p) => p.trim());
+    if (parts.length >= 10 && /^\d{4}$/.test(parts[0])) {
+      const year = parts[0];
+      const aggi = parseFloat(parts[9]);
+      if (!isNaN(aggi) && aggi >= 0.5 && aggi <= 3.0) {
+        points.push({
+          timestamp: year,
+          value: aggi,
+          qualityFlag: 'valid',
+        });
+      }
+    }
+  }
+
+  return points;
+}
 
 export class NoaaGhgProvider extends BaseDataProvider {
   id = 'ghg-ch4-noaa';
@@ -37,12 +95,11 @@ export class NoaaGhgProvider extends BaseDataProvider {
   async fetchData(options?: FetchOptions): Promise<TimeSeriesPoint[]> {
     const url = 'https://gml.noaa.gov/webdata/ccgg/trends/ch4/ch4_mm_gl.txt';
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 6000);
-
     try {
-      const response = await fetch(url, { signal: controller.signal });
-      clearTimeout(timeoutId);
+      const response = await fetchClimateUpstream(url, {
+        timeoutMs: 8000,
+        forceRefresh: options?.forceRefresh,
+      });
 
       if (!response.ok) throw new Error(`NOAA GML CH4 HTTP ${response.status}`);
 
@@ -53,7 +110,7 @@ export class NoaaGhgProvider extends BaseDataProvider {
       for (const line of lines) {
         if (line.startsWith('#') || !line.trim()) continue;
         const parts = line.trim().split(/\s+/);
-        if (parts.length >= 4) {
+        if (parts.length >= 4 && /^\d{4}$/.test(parts[0])) {
           const year = parts[0];
           const month = parts[1].padStart(2, '0');
           const value = parseFloat(parts[3]);
@@ -70,7 +127,6 @@ export class NoaaGhgProvider extends BaseDataProvider {
       if (points.length > 50) return points;
       throw new Error('Données NOAA CH4 incomplètes');
     } catch (err) {
-      clearTimeout(timeoutId);
       throw new Error(`Échec du téléchargement NOAA CH4: ${(err as Error).message}`);
     }
   }
@@ -80,12 +136,12 @@ export class NoaaGhgProvider extends BaseDataProvider {
    */
   async fetchCh4AnnualData(options?: FetchOptions): Promise<TimeSeriesPoint[]> {
     const url = 'https://gml.noaa.gov/webdata/ccgg/trends/ch4/ch4_annmean_gl.txt';
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 6000);
 
     try {
-      const response = await fetch(url, { signal: controller.signal });
-      clearTimeout(timeoutId);
+      const response = await fetchClimateUpstream(url, {
+        timeoutMs: 8000,
+        forceRefresh: options?.forceRefresh,
+      });
       if (response.ok) {
         const text = await response.text();
         const lines = text.split('\n');
@@ -101,7 +157,7 @@ export class NoaaGhgProvider extends BaseDataProvider {
               points.push({
                 timestamp: year,
                 value: val,
-                uncertainty: isNaN(unc!) ? undefined : unc,
+                uncertainty: unc !== undefined && !isNaN(unc) ? unc : undefined,
                 qualityFlag: 'valid',
               });
             }
@@ -110,7 +166,7 @@ export class NoaaGhgProvider extends BaseDataProvider {
         if (points.length >= 20) return points;
       }
     } catch {
-      clearTimeout(timeoutId);
+      // Fallback to dynamic calculation from monthly data below
     }
 
     // Fallback: recalculate annual averages dynamically from live monthly observations
@@ -147,42 +203,22 @@ export class NoaaGhgProvider extends BaseDataProvider {
   }
 
   async fetchN2oData(options?: FetchOptions): Promise<TimeSeriesPoint[]> {
-    const url = 'https://gml.noaa.gov/webdata/hats/n2o/combined/HATS_global_N2O.txt';
-
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 6000);
+    const url = 'https://gml.noaa.gov/webdata/ccgg/trends/n2o/n2o_mm_gl.txt';
 
     try {
-      const response = await fetch(url, { signal: controller.signal });
-      clearTimeout(timeoutId);
+      const response = await fetchClimateUpstream(url, {
+        timeoutMs: 8000,
+        forceRefresh: options?.forceRefresh,
+      });
 
       if (!response.ok) throw new Error(`NOAA GML N2O HTTP ${response.status}`);
 
       const text = await response.text();
-      const lines = text.split('\n');
-      const points: TimeSeriesPoint[] = [];
-
-      for (const line of lines) {
-        if (line.startsWith('#') || !line.trim()) continue;
-        const parts = line.trim().split(/\s+/);
-        if (parts.length >= 3) {
-          const year = parts[0];
-          const month = parts[1].padStart(2, '0');
-          const value = parseFloat(parts[2]);
-          if (!isNaN(value) && value > 250 && value < 500) {
-            points.push({
-              timestamp: `${year}-${month}`,
-              value,
-              qualityFlag: 'valid',
-            });
-          }
-        }
-      }
+      const points = parseNoaaN2oMonthlyText(text);
 
       if (points.length > 30) return points;
       throw new Error('Données NOAA N2O incomplètes');
     } catch (err) {
-      clearTimeout(timeoutId);
       throw new Error(`Échec du téléchargement NOAA N2O: ${(err as Error).message}`);
     }
   }
@@ -224,42 +260,24 @@ export class NoaaGhgProvider extends BaseDataProvider {
   }
 
   /**
-   * Downloads official NOAA AGGI table
+   * Downloads official NOAA AGGI CSV table
    */
   async fetchAggiData(options?: FetchOptions): Promise<TimeSeriesPoint[]> {
-    const url = 'https://gml.noaa.gov/aggi/aggi.dat';
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 6000);
+    const url = 'https://gml.noaa.gov/aggi/AGGI_Table.csv';
 
     try {
-      const response = await fetch(url, { signal: controller.signal });
-      clearTimeout(timeoutId);
+      const response = await fetchClimateUpstream(url, {
+        timeoutMs: 8000,
+        forceRefresh: options?.forceRefresh,
+      });
 
       if (!response.ok) throw new Error(`NOAA AGGI HTTP ${response.status}`);
       const text = await response.text();
-      const lines = text.split('\n');
-      const points: TimeSeriesPoint[] = [];
-
-      for (const line of lines) {
-        if (line.startsWith('#') || !line.trim()) continue;
-        const parts = line.trim().split(/\s+/);
-        if (parts.length >= 9 && /^\d{4}$/.test(parts[0])) {
-          const year = parts[0];
-          const aggi = parseFloat(parts[8]);
-          if (!isNaN(aggi) && aggi >= 0.5 && aggi <= 2.5) {
-            points.push({
-              timestamp: year,
-              value: aggi,
-              qualityFlag: 'valid',
-            });
-          }
-        }
-      }
+      const points = parseNoaaAggiCsv(text);
 
       if (points.length >= 20) return points;
       throw new Error('Données NOAA AGGI insuffisantes');
     } catch (err) {
-      clearTimeout(timeoutId);
       throw new Error(`Échec du téléchargement NOAA AGGI: ${(err as Error).message}`);
     }
   }

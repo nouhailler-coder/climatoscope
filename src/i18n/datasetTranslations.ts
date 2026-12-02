@@ -191,7 +191,7 @@ const DATASET_EN_TRANSLATIONS: Record<string, MetadataTranslation> = {
     description:
       'Annual summer minimum Arctic sea ice extent (at least 15% ice concentration) observed by satellite passive microwave.',
     calculationMethod:
-      'September Arctic sea ice minimum extent via passive microwave satellite remote sensing (NSIDC Sea Ice Index v3).',
+      'September Arctic sea ice minimum extent via passive microwave satellite remote sensing (NSIDC Sea Ice Index v4).',
   },
   'seaice-antarctic-february-nsidc': {
     name: 'Antarctic Sea Ice — February Minimum (NSIDC / NASA)',
