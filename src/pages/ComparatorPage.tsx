@@ -7,10 +7,13 @@ import { PageHeader, CollapsiblePanel } from '../components/ui';
 import { useDataset } from '../hooks/useDataset';
 import { exportMultiSeriesToCSV } from '../utils/export';
 import { useTheme } from '../context/ThemeContext';
+import { useLanguage } from '../context/LanguageContext';
+import { localizeDatasetMetadata } from '../i18n/datasetTranslations';
 import { getDomainColor } from '../styles/themeTokens';
 
 export const ComparatorPage: React.FC = () => {
   const { theme } = useTheme();
+  const { language, tr } = useLanguage();
 
   const tsi = useDataset('solar-tsi-lisird');
   const co2 = useDataset('co2-noaa-mauna-loa');
@@ -378,7 +381,12 @@ export const ComparatorPage: React.FC = () => {
     },
   ];
 
-  const activeSeries = seriesConfigs.filter((s) => s.enabled);
+  const activeSeries = seriesConfigs
+    .filter((s) => s.enabled)
+    .map((s) => ({
+      ...s,
+      metadata: localizeDatasetMetadata(s.metadata, language),
+    }));
 
   const handleExportCSV = () => {
     if (activeSeries.length === 0) return;
@@ -391,11 +399,17 @@ export const ComparatorPage: React.FC = () => {
   return (
     <div className="space-y-8">
       <PageHeader
-        category="Outils & Données"
-        title="Comparateur multi-séries"
-        description="Superposez jusqu’à 14 variables climatiques synchronisées, normalisez leurs unités (Z-score ou Indice 100) et examinez la corrélation de Pearson."
-        helpTitle="Normalisation statistique"
-        helpContent="Le Z-score recentre chaque série autour de sa moyenne (écart en nombre d'écarts-types) pour comparer sans biais d'échelle des grandeurs hétérogènes (°C, ppm, W/m², ZJ)."
+        category={tr('Outils & Données', 'Tools & Data')}
+        title={tr('Comparateur multi-séries', 'Multi-Series Comparator')}
+        description={tr(
+          'Superposez jusqu’à 14 variables climatiques synchronisées, normalisez leurs unités (Z-score ou Indice 100) et examinez la corrélation de Pearson.',
+          'Overlay up to 14 synchronized climate variables, normalize units (Z-score or Index 100), and inspect Pearson correlation.'
+        )}
+        helpTitle={tr('Normalisation statistique', 'Statistical normalization')}
+        helpContent={tr(
+          "Le Z-score recentre chaque série autour de sa moyenne (écart en nombre d'écarts-types) pour comparer sans biais d'échelle des grandeurs hétérogènes (°C, ppm, W/m², ZJ).",
+          'Z-score centers each series around its mean in standard deviation units, allowing unbiased visual comparison across heterogeneous physical units (°C, ppm, W/m², ZJ).'
+        )}
         actions={
           <>
             {activeSeries.length >= 2 && (
@@ -409,7 +423,7 @@ export const ComparatorPage: React.FC = () => {
                 }`}
               >
                 <ScatterIcon className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Nuage de dispersion</span>
+                <span>{tr('Nuage de dispersion', 'Scatter plot')}</span>
               </button>
             )}
             <button
@@ -419,7 +433,7 @@ export const ComparatorPage: React.FC = () => {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F0F3EF] dark:bg-[#1D2522] hover:bg-[#E7EBE6] dark:hover:bg-[#25302B] border border-[#E7EBE6] dark:border-[#2B3530] text-xs font-medium text-[#26352F] dark:text-[#EDF1EE] transition-colors cursor-pointer disabled:opacity-40"
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Exporter CSV</span>
+              <span>{tr('Exporter CSV', 'Export CSV')}</span>
             </button>
           </>
         }
@@ -445,34 +459,87 @@ export const ComparatorPage: React.FC = () => {
 
       <ContextualBanner
         screenId="comparator"
-        title="Comparateur multi-séries & analyse bivariée"
-        summary="Superposez jusqu'à 14 variables physiques sur une même échelle temporelle pour tester visuellement et statistiquement leurs évolutions conjointes."
+        title={tr(
+          'Comparateur multi-séries & analyse bivariée',
+          'Multi-Series Comparator & Bivariate Analysis'
+        )}
+        summary={tr(
+          "Superposez jusqu'à 14 variables physiques sur une même échelle temporelle pour tester visuellement et statistiquement leurs évolutions conjointes.",
+          'Overlay up to 14 physical climate variables on a shared time axis to visually and statistically compare their joint evolution.'
+        )}
         sourceOrg="NASA, NOAA, SILSO, NSIDC, ECMWF, Berkeley Earth"
-        methodologyNote="Normalisation mathématique en Z-score (centré-réduit) ou Indice 100 sur la période commune."
-        keyTakeaway="Rappel fondamental : une forte corrélation statistique (Pearson r proche de 1) est une condition nécessaire mais jamais suffisante pour établir une causalité physique."
+        methodologyNote={tr(
+          'Normalisation mathématique en Z-score (centré-réduit) ou Indice 100 sur la période commune.',
+          'Mathematical normalization via Z-score (standardized) or Index 100 over the overlapping period.'
+        )}
+        keyTakeaway={tr(
+          'Rappel fondamental : une forte corrélation statistique (Pearson r proche de 1) est une condition nécessaire mais jamais suffisante pour établir une causalité physique.',
+          'Core principle: strong statistical correlation (Pearson r close to 1) is necessary but never sufficient by itself to prove physical causation.'
+        )}
+        howItWorks={tr(
+          'Cochez les séries à superposer, choisissez un mode de normalisation (Z-score ou Indice 100) et une fenêtre temporelle, puis observez le nuage de dispersion et le coefficient r.',
+          'Select series to overlay, pick a normalization mode (Z-score or Index 100) and time window, then examine the scatter plot and Pearson r coefficient.'
+        )}
         defaultOpen={false}
       />
 
       <CollapsiblePanel
-        title="Comment comparer des grandeurs hétérogènes et interpréter les divergences"
-        subtitle="Z-score, Indice 100 et lecture historique (1880–1960 vs post-1960)"
+        title={tr(
+          'Comment comparer des grandeurs hétérogènes et interpréter les divergences',
+          'How to Compare Heterogeneous Quantities & Interpret Divergences'
+        )}
+        subtitle={tr(
+          'Z-score, Indice 100 et lecture historique (1880–1960 vs post-1960)',
+          'Z-score, Index 100, and historical reading (1880–1960 vs. post-1960)'
+        )}
         icon={<Layers className="w-4 h-4" />}
         defaultOpen={false}
       >
         <div className="space-y-3 pt-2 text-xs sm:text-sm text-[#526059] dark:text-[#B8C4BD] leading-relaxed">
           <p>
-            L’irradiance solaire s’exprime en <code className="font-mono">W/m²</code>, le CO₂ en{' '}
-            <code className="font-mono">ppm</code>, la température en <code className="font-mono">°C</code> et la chaleur océanique en <code className="font-mono">ZJ</code>. Le mode <strong>Z-score</strong> ou <strong>Indice 100</strong> permet de les projeter sur un axe commun sans biais d’échelle.
+            {tr(
+              'L’irradiance solaire s’exprime en ',
+              'Solar irradiance is expressed in '
+            )}
+            <code className="font-mono">W/m²</code>
+            {tr(', le CO₂ en ', ', CO₂ in ')}
+            <code className="font-mono">ppm</code>
+            {tr(', la température en ', ', temperature in ')}
+            <code className="font-mono">°C</code>
+            {tr(' et la chaleur océanique en ', ', and ocean heat content in ')}
+            <code className="font-mono">ZJ</code>.{' '}
+            {tr(
+              'Le mode Z-score ou Indice 100 permet de les projeter sur un axe commun sans biais d’échelle.',
+              'Z-score or Index 100 mode projects them onto a shared vertical axis without scale bias.'
+            )}
           </p>
           <ul className="list-disc list-inside space-y-1.5">
             <li>
-              <strong className="text-[#26352F] dark:text-[#EDF1EE]">1880 à 1960 :</strong> l’irradiance solaire (TSI) et la température globale présentent une hausse conjointe modérée.
+              <strong className="text-[#26352F] dark:text-[#EDF1EE]">
+                {tr('1880 à 1960 :', '1880 to 1960:')}
+              </strong>{' '}
+              {tr(
+                'l’irradiance solaire (TSI) et la température globale présentent une hausse conjointe modérée.',
+                'solar irradiance (TSI) and global temperature exhibit a moderate joint rise.'
+              )}
             </li>
             <li>
-              <strong className="text-[#26352F] dark:text-[#EDF1EE]">Depuis 1960–1980 :</strong> l’activité solaire reste stable ou légèrement décroissante tandis que le CO₂, la température et l’OHC progressent continûment.
+              <strong className="text-[#26352F] dark:text-[#EDF1EE]">
+                {tr('Depuis 1960–1980 :', 'Since 1960–1980:')}
+              </strong>{' '}
+              {tr(
+                'l’activité solaire reste stable ou légèrement décroissante tandis que le CO₂, la température et l’OHC progressent continûment.',
+                'solar activity stays flat or slightly declines while CO₂, temperature, and ocean heat content rise continuously.'
+              )}
             </li>
             <li>
-              <strong className="text-[#26352F] dark:text-[#EDF1EE]">Corrélation vs causalité :</strong> le passage à la causalité exige un mécanisme physique vérifié (transfert radiatif et bilan énergétique).
+              <strong className="text-[#26352F] dark:text-[#EDF1EE]">
+                {tr('Corrélation vs causalité :', 'Correlation vs. causation:')}
+              </strong>{' '}
+              {tr(
+                'le passage à la causalité exige un mécanisme physique vérifié (transfert radiatif et bilan énergétique).',
+                'establishing causation requires a verified physical mechanism (radiative transfer and energy budget conservation).'
+              )}
             </li>
           </ul>
         </div>

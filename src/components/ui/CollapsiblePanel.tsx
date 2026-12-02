@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface CollapsiblePanelProps {
   title: string;
@@ -19,6 +20,7 @@ export const CollapsiblePanel: React.FC<CollapsiblePanelProps> = ({
   children,
   className = '',
 }) => {
+  const { tr } = useLanguage();
   const [isOpen, setIsOpen] = useState(defaultOpen);
 
   return (
@@ -50,7 +52,7 @@ export const CollapsiblePanel: React.FC<CollapsiblePanelProps> = ({
         </div>
 
         <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#78847D] dark:text-[#98A59E] shrink-0">
-          <span className="hidden sm:inline">{isOpen ? 'Réduire' : 'Afficher'}</span>
+          <span className="hidden sm:inline">{isOpen ? tr('Réduire', 'Collapse') : tr('Afficher', 'Show')}</span>
           <ChevronDown
             className={`w-4 h-4 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`}
             aria-hidden="true"

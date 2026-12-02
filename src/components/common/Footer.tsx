@@ -1,5 +1,6 @@
 import React from 'react';
-import { APP_VERSION, APP_RELEASE_DATE } from '../../services/update-service';
+import { APP_VERSION, APP_RELEASE_DATE, APP_RELEASE_DATE_EN } from '../../services/update-service';
+import { useLanguage } from '../../context/LanguageContext';
 import { NavTab } from './Header';
 
 interface FooterProps {
@@ -8,6 +9,9 @@ interface FooterProps {
 }
 
 export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenLegal }) => {
+  const { language, tr } = useLanguage();
+  const releaseDate = language === 'en' ? APP_RELEASE_DATE_EN : APP_RELEASE_DATE;
+
   return (
     <footer className="border-t border-[#E7EBE6] dark:border-[#2B3530] bg-[#F0F3EF]/60 dark:bg-[#151B18] mt-16">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-6 text-xs text-[#78847D] dark:text-[#98A59E]">
@@ -16,15 +20,20 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenLegal }) => {
             <span className="font-serif text-sm font-semibold">ClimatOSCOPE</span>
             <span className="text-[#78847D] dark:text-[#98A59E]">·</span>
             <span className="font-mono text-[11px] text-[#78847D] dark:text-[#98A59E]">
-              {APP_VERSION} ({APP_RELEASE_DATE})
+              {APP_VERSION} ({releaseDate})
             </span>
           </div>
           <p className="leading-relaxed">
-            Observatoire scientifique indépendant consacré à l’exploration des mesures climatiques ouvertes.
-            Données issues de NASA GISS, NOAA, Berkeley Earth, LASP, WDC-SILSO, NSIDC et Copernicus ECMWF.
+            {tr(
+              'Observatoire scientifique indépendant consacré à l’exploration des mesures climatiques ouvertes. Données issues de NASA GISS, NOAA, Berkeley Earth, LASP, WDC-SILSO, NSIDC et Copernicus ECMWF.',
+              'Independent scientific observatory dedicated to exploring open climate measurements. Datasets sourced from NASA GISS, NOAA, Berkeley Earth, LASP, WDC-SILSO, NSIDC, and Copernicus ECMWF.'
+            )}
           </p>
           <p className="text-[11px] opacity-85">
-            Aucun tracking, aucun cookie publicitaire · Stockage local IndexedDB pour l’usage hors-ligne.
+            {tr(
+              'Aucun tracking, aucun cookie publicitaire · Stockage local IndexedDB pour l’usage hors-ligne.',
+              'Zero tracking, zero advertising cookies · Local IndexedDB caching for offline use.'
+            )}
           </p>
         </div>
 
@@ -36,14 +45,14 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenLegal }) => {
                 onClick={() => onNavigate('sources')}
                 className="hover:text-[#365C4A] dark:hover:text-[#8CAE96] transition-colors cursor-pointer"
               >
-                Catalogue des sources
+                {tr('Catalogue des sources', 'Source Catalog')}
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('guide')}
                 className="hover:text-[#365C4A] dark:hover:text-[#8CAE96] transition-colors cursor-pointer"
               >
-                Méthodologie
+                {tr('Méthodologie', 'Methodology')}
               </button>
             </>
           )}
@@ -53,7 +62,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenLegal }) => {
               onClick={onOpenLegal}
               className="hover:text-[#365C4A] dark:hover:text-[#8CAE96] transition-colors cursor-pointer"
             >
-              Mentions légales
+              {tr('Mentions légales', 'Legal Notices')}
             </button>
           )}
           <a

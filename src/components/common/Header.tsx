@@ -4,20 +4,17 @@ import {
   Settings,
   Sun,
   Moon,
-  Download,
   ChevronDown,
   Search,
   ArrowUpRight,
-  Wifi,
-  WifiOff,
   X,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { ClimatoscopeLogo } from './ClimatoscopeLogo';
-import { usePWAInstall } from '../../hooks/usePWAInstall';
-import { NAV_CATEGORIES } from '../../data/navigation';
+import { PWAInstallButton } from './PWAInstallButton';
+import { getLocalizedNavCategories } from '../../data/navigation';
 
 export type NavTab =
   | 'dashboard'
@@ -50,9 +47,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenSettings,
   onOpenInstall,
 }) => {
-  const isOnline = useOnlineStatus();
   const { theme, toggleTheme } = useTheme();
-  const { isInstalled } = usePWAInstall();
+  const { language, setLanguage, tr } = useLanguage();
   const [explorerOpen, setExplorerOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const explorerRef = useRef<HTMLDivElement>(null);
@@ -79,23 +75,26 @@ export const Header: React.FC<HeaderProps> = ({
   }, [explorerOpen]);
 
   const primaryLinks: Array<{ id: NavTab; label: string }> = [
-    { id: 'dashboard', label: 'Observatoire' },
-    { id: 'temperature', label: 'Températures' },
-    { id: 'co2', label: 'CO₂ & GES' },
-    { id: 'comparator', label: 'Comparateur' },
+    { id: 'dashboard', label: tr('Observatoire', 'Observatory') },
+    { id: 'temperature', label: tr('Températures', 'Temperatures') },
+    { id: 'co2', label: tr('CO₂ & GES', 'CO₂ & GHG') },
+    { id: 'comparator', label: tr('Comparateur', 'Comparator') },
   ];
 
-  const filteredCategories = NAV_CATEGORIES.map((cat) => {
-    if (!searchQuery.trim()) return cat;
-    const q = searchQuery.toLowerCase();
-    const matchingItems = cat.items.filter(
-      (item) =>
-        item.label.toLowerCase().includes(q) ||
-        item.subtitle.toLowerCase().includes(q) ||
-        item.institutions.toLowerCase().includes(q)
-    );
-    return { ...cat, items: matchingItems };
-  }).filter((cat) => cat.items.length > 0);
+  const localizedCategories = getLocalizedNavCategories(language);
+  const filteredCategories = localizedCategories
+    .map((cat) => {
+      if (!searchQuery.trim()) return cat;
+      const q = searchQuery.toLowerCase();
+      const matchingItems = cat.items.filter(
+        (item) =>
+          item.label.toLowerCase().includes(q) ||
+          item.subtitle.toLowerCase().includes(q) ||
+          item.institutions.toLowerCase().includes(q)
+      );
+      return { ...cat, items: matchingItems };
+    })
+    .filter((cat) => cat.items.length > 0);
 
   const handleSelectFromExplorer = (tab: NavTab) => {
     onSelectTab(tab);
@@ -106,13 +105,14 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="sticky top-0 z-40 bg-[#F7F8F5]/92 dark:bg-[#111614]/92 backdrop-blur-md border-b border-[#E7EBE6] dark:border-[#2B3530] transition-colors">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-        {/* Left: Mobile Drawer Trigger + Brand */}
+        {/* Left: Categorized Hamburger Menu Trigger + Brand */}
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={onOpenHamburger}
-            className="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] text-[#26352F] dark:text-[#EDF1EE] hover:bg-[#F0F3EF] dark:hover:bg-[#25302B] transition-colors cursor-pointer shrink-0"
-            aria-label="Ouvrir le menu de navigation"
+            className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] text-[#26352F] dark:text-[#EDF1EE] hover:bg-[#F0F3EF] dark:hover:bg-[#25302B] hover:border-[#789681] transition-colors cursor-pointer shrink-0"
+            title={tr('Menu par catégories', 'Categorized menu')}
+            aria-label={tr('Ouvrir le menu par catégories', 'Open categorized navigation menu')}
           >
             <Menu className="w-5 h-5" aria-hidden="true" />
           </button>
@@ -121,14 +121,14 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={() => onSelectTab('dashboard')}
             className="flex items-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#365C4A] rounded-lg"
-            aria-label="Retour à l'observatoire"
+            aria-label={tr("Retour à l'observatoire", 'Back to observatory')}
           >
             <ClimatoscopeLogo size="sm" />
           </button>
         </div>
 
         {/* Center: Desktop Primary Navigation + Explorer Popover */}
-        <nav aria-label="Navigation principale" className="hidden lg:flex items-center gap-1 relative" ref={explorerRef}>
+        <nav aria-label={tr('Navigation principale', 'Primary navigation')} className="hidden lg:flex items-center gap-1 relative" ref={explorerRef}>
           {primaryLinks.map((link) => {
             const isActive = currentTab === link.id;
             return (
@@ -163,7 +163,7 @@ export const Header: React.FC<HeaderProps> = ({
                 : 'font-medium text-[#26352F] dark:text-[#EDF1EE] bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] hover:border-[#789681]'
             }`}
           >
-            <span>Explorer</span>
+            <span>{tr('Explorer', 'Explore')}</span>
             <ChevronDown
               className={`w-4 h-4 transition-transform duration-150 ${explorerOpen ? 'rotate-180' : ''}`}
               aria-hidden="true"
@@ -187,7 +187,7 @@ export const Header: React.FC<HeaderProps> = ({
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Rechercher un indicateur ou organisme…"
+                      placeholder={tr('Rechercher un indicateur ou organisme…', 'Search an indicator or agency…')}
                       className="w-full pl-9 pr-8 py-2 text-xs rounded-xl bg-[#F7F8F5] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] text-[#26352F] dark:text-[#EDF1EE] placeholder-[#78847D] focus:outline-none focus:border-[#365C4A]"
                       autoFocus
                     />
@@ -196,20 +196,20 @@ export const Header: React.FC<HeaderProps> = ({
                         type="button"
                         onClick={() => setSearchQuery('')}
                         className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#78847D] hover:text-[#26352F]"
-                        aria-label="Effacer la recherche"
+                        aria-label={tr('Effacer la recherche', 'Clear search')}
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
                     )}
                   </div>
                   <span className="text-xs text-[#78847D] dark:text-[#98A59E]">
-                    14 modules scientifiques
+                    {tr('14 modules scientifiques', '14 scientific modules')}
                   </span>
                 </div>
 
                 {filteredCategories.length === 0 ? (
                   <p className="text-xs text-[#78847D] py-6 text-center">
-                    Aucun module ne correspond à « {searchQuery} ».
+                    {tr(`Aucun module ne correspond à « ${searchQuery} ».`, `No module matches "${searchQuery}".`)}
                   </p>
                 ) : (
                   <div className="grid grid-cols-2 gap-x-6 gap-y-4 max-h-[65vh] overflow-y-auto custom-scrollbar pr-1">
@@ -257,37 +257,58 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Right: Secondary Controls */}
         <div className="flex items-center gap-2 shrink-0">
-          {/* Discreet connection indicator */}
-          <div
-            className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs text-[#78847D] dark:text-[#98A59E]"
-            title={isOnline ? 'Connexion active aux dépôts open-data' : 'Mode hors-ligne actif (cache local)'}
-          >
-            {isOnline ? (
-              <Wifi className="w-3.5 h-3.5 text-[#365C4A] dark:text-[#8CAE96]" aria-hidden="true" />
-            ) : (
-              <WifiOff className="w-3.5 h-3.5 text-[#B88635]" aria-hidden="true" />
-            )}
-            <span>{isOnline ? 'En ligne' : 'Hors ligne'}</span>
-          </div>
+          {/* Universal Install App CTA */}
+          <PWAInstallButton onOpenInstallModal={onOpenInstall} />
 
-          {/* Install App */}
-          <button
-            type="button"
-            onClick={onOpenInstall}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#365C4A] hover:bg-[#2B4B3C] dark:bg-[#6FA186] dark:hover:bg-[#82B499] text-[#FFFFFF] dark:text-[#111614] text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            title="Installer ClimatOSCOPE sur votre appareil"
+          {/* Language Switcher (FR / EN) */}
+          <div
+            role="group"
+            aria-label={tr('Langue de l’application', 'Application language')}
+            className="inline-flex items-center h-9 p-0.5 rounded-xl bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] text-[11px] font-mono"
           >
-            <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">{isInstalled ? 'Installée' : 'Installer'}</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setLanguage('fr')}
+              className={`px-2 h-7 rounded-lg transition-colors cursor-pointer font-medium ${
+                language === 'fr'
+                  ? 'bg-[#EAF2EE] dark:bg-[#24312B] text-[#365C4A] dark:text-[#8CAE96]'
+                  : 'text-[#78847D] dark:text-[#98A59E] hover:text-[#26352F] dark:hover:text-[#EDF1EE]'
+              }`}
+              aria-pressed={language === 'fr'}
+              title="Français"
+            >
+              FR
+            </button>
+            <button
+              type="button"
+              onClick={() => setLanguage('en')}
+              className={`px-2 h-7 rounded-lg transition-colors cursor-pointer font-medium ${
+                language === 'en'
+                  ? 'bg-[#EAF2EE] dark:bg-[#24312B] text-[#365C4A] dark:text-[#8CAE96]'
+                  : 'text-[#78847D] dark:text-[#98A59E] hover:text-[#26352F] dark:hover:text-[#EDF1EE]'
+              }`}
+              aria-pressed={language === 'en'}
+              title="English"
+            >
+              EN
+            </button>
+          </div>
 
           {/* Theme Toggle */}
           <button
             type="button"
             onClick={toggleTheme}
             className="w-9 h-9 inline-flex items-center justify-center rounded-xl bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] text-[#526059] dark:text-[#A5B1AA] hover:text-[#26352F] dark:hover:text-[#EDF1EE] hover:bg-[#F0F3EF] dark:hover:bg-[#25302B] transition-colors cursor-pointer"
-            title={theme === 'dark' ? 'Passer au thème clair' : 'Passer au thème sombre'}
-            aria-label={theme === 'dark' ? 'Passer au thème clair' : 'Passer au thème sombre'}
+            title={
+              theme === 'dark'
+                ? tr('Passer au thème clair', 'Switch to light theme')
+                : tr('Passer au thème sombre', 'Switch to dark theme')
+            }
+            aria-label={
+              theme === 'dark'
+                ? tr('Passer au thème clair', 'Switch to light theme')
+                : tr('Passer au thème sombre', 'Switch to dark theme')
+            }
           >
             {theme === 'dark' ? (
               <Sun className="w-4 h-4 text-[#D6A552]" aria-hidden="true" />
@@ -301,8 +322,8 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={onOpenSettings}
             className="w-9 h-9 inline-flex items-center justify-center rounded-xl bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] text-[#526059] dark:text-[#A5B1AA] hover:text-[#26352F] dark:hover:text-[#EDF1EE] hover:bg-[#F0F3EF] dark:hover:bg-[#25302B] transition-colors cursor-pointer"
-            title="Paramètres système et mises à jour"
-            aria-label="Paramètres système"
+            title={tr('Paramètres système et mises à jour', 'System settings and updates')}
+            aria-label={tr('Paramètres système', 'System settings')}
           >
             <Settings className="w-4 h-4" aria-hidden="true" />
           </button>

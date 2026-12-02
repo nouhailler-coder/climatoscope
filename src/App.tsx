@@ -6,6 +6,7 @@
 import React, { useState, useEffect } from 'react';
 import { MotionConfig, AnimatePresence, motion } from 'motion/react';
 import { Header, NavTab } from './components/common/Header';
+import { ToolIconBar } from './components/common/ToolIconBar';
 import { Footer } from './components/common/Footer';
 import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { HamburgerMenuDrawer } from './components/common/HamburgerMenuDrawer';
@@ -13,6 +14,7 @@ import { SystemSettingsModal } from './components/common/SystemSettingsModal';
 import { LegalOnboardingModal } from './components/common/LegalOnboardingModal';
 import { PWAInstallModal } from './components/common/PWAInstallModal';
 import { ThemeProvider } from './context/ThemeContext';
+import { LanguageProvider } from './context/LanguageContext';
 
 import { DashboardPage } from './pages/DashboardPage';
 import { SolarPage } from './pages/SolarPage';
@@ -51,6 +53,9 @@ export function ClimatOSCOPEApp() {
           onOpenSettings={() => setIsSettingsOpen(true)}
           onOpenInstall={() => setIsInstallOpen(true)}
         />
+
+        {/* Visual Quick-Access Tool Icons */}
+        <ToolIconBar currentTab={currentTab} onSelectTab={setCurrentTab} />
 
         {/* Main Content Viewport */}
         <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-8 pb-16">
@@ -126,8 +131,10 @@ export function ClimatOSCOPEApp() {
 
 export default function App() {
   return (
-    <ThemeProvider>
-      <ClimatOSCOPEApp />
-    </ThemeProvider>
+    <LanguageProvider>
+      <ThemeProvider>
+        <ClimatOSCOPEApp />
+      </ThemeProvider>
+    </LanguageProvider>
   );
 }

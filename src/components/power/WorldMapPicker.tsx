@@ -3,6 +3,7 @@ import { PRESET_LOCATIONS } from '../../data/baseline/nasa-power-sample';
 import { GeoLocation } from '../../types/api';
 import { MapPin } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface WorldMapPickerProps {
   currentLocation: GeoLocation;
@@ -16,6 +17,7 @@ export const WorldMapPicker: React.FC<WorldMapPickerProps> = ({
   onSelectCoordinates,
 }) => {
   const { theme } = useTheme();
+  const { tr } = useLanguage();
   const isDark = theme === 'dark';
 
   const lonToX = (lon: number) => ((lon + 180) / 360) * 720;
@@ -55,7 +57,10 @@ export const WorldMapPicker: React.FC<WorldMapPickerProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <span className="text-xs font-medium text-[#26352F] dark:text-[#EDF1EE] flex items-center gap-1.5">
           <MapPin className="w-3.5 h-3.5 text-[#365C4A] dark:text-[#8CAE96]" aria-hidden="true" />
-          Carte mondiale interactive (cliquez sur un point du globe)
+          {tr(
+            'Carte mondiale interactive (cliquez sur un point du globe)',
+            'Interactive world map (click anywhere on the globe)'
+          )}
         </span>
         <span className="text-xs font-mono text-[#365C4A] dark:text-[#8CAE96] bg-[#F0F3EF] dark:bg-[#171E1B] px-2.5 py-1 rounded-md border border-[#E7EBE6] dark:border-[#2B3530] tabular-nums self-start sm:self-auto">
           Lat {currentLocation.latitude.toFixed(2)}° · Lon {currentLocation.longitude.toFixed(2)}°
@@ -71,7 +76,10 @@ export const WorldMapPicker: React.FC<WorldMapPickerProps> = ({
           className="w-full h-auto cursor-crosshair select-none block"
           onClick={handleMapClick}
           role="img"
-          aria-label="Carte du monde interactive pour sélectionner une coordonnée géographique"
+          aria-label={tr(
+            'Carte du monde interactive pour sélectionner une coordonnée géographique',
+            'Interactive world map to select geographic coordinates'
+          )}
         >
           {/* Graticule */}
           <line x1="0" y1="180" x2="720" y2="180" stroke={gridMain} strokeWidth="1" strokeDasharray="4 4" />
@@ -109,10 +117,10 @@ export const WorldMapPicker: React.FC<WorldMapPickerProps> = ({
           />
 
           <text x="8" y="175" fill={labelColor} fontSize="8.5" fontFamily="monospace">
-            Équateur (0°)
+            {tr('Équateur (0°)', 'Equator (0°)')}
           </text>
           <text x="366" y="13" fill={labelColor} fontSize="8.5" fontFamily="monospace">
-            Méridien 0°
+            {tr('Méridien 0°', 'Prime Meridian 0°')}
           </text>
 
           {/* Preset Location Pins */}
@@ -167,7 +175,10 @@ export const WorldMapPicker: React.FC<WorldMapPickerProps> = ({
       </div>
 
       <p className="text-[11px] font-mono text-[#78847D] dark:text-[#98A59E] text-center">
-        Projection équirectangulaire WGS84 · Données satellitaires NASA POWER
+        {tr(
+          'Projection équirectangulaire WGS84 · Données satellitaires NASA POWER',
+          'WGS84 equirectangular projection · NASA POWER satellite observations'
+        )}
       </p>
     </div>
   );

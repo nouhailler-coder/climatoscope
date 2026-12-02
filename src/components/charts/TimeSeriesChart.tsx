@@ -18,6 +18,8 @@ import { StatusBadge } from '../common/StatusBadge';
 import { CacheStatus } from '../../types/api';
 import { HelpTooltip } from '../common/HelpTooltip';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
+import { localizeDatasetMetadata } from '../../i18n/datasetTranslations';
 import { getChartPalette } from '../../styles/themeTokens';
 import { CollapsiblePanel, EmptyState } from '../ui';
 
@@ -41,6 +43,11 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
   status,
 }) => {
   const { theme } = useTheme();
+  const { language, tr } = useLanguage();
+  const localizedMeta = useMemo(
+    () => localizeDatasetMetadata(metadata, language),
+    [metadata, language]
+  );
   const palette = getChartPalette(theme);
   const seriesColor = color || (theme === 'dark' ? '#8CAE96' : '#365C4A');
 
@@ -103,12 +110,29 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
   }, [filteredData]);
 
   if (!data || data.length === 0) {
-    return <EmptyState title="Aucune donnée disponible" description="La série demandée ne contient pas d'observations exploitables." />;
+    return (
+      <EmptyState
+        title={tr('Aucune donnée disponible', 'No data available')}
+        description={tr(
+          "La série demandée ne contient pas d'observations exploitables.",
+          'The requested series does not contain usable observations.'
+        )}
+      />
+    );
   }
 
   const lastObs =
-    metadata.lastObservationDate ||
-    (data.length > 0 ? data[data.length - 1].timestamp : metadata.endDate);
+    localizedMeta.lastObservationDate ||
+    (data.length > 0 ? data[data.length - 1].timestamp : localizedMeta.endDate);
+
+  const frequencyLabel =
+    localizedMeta.frequency === 'annual'
+      ? tr('annuelle', 'annual')
+      : localizedMeta.frequency === 'monthly'
+      ? tr('mensuelle', 'monthly')
+      : localizedMeta.frequency === 'daily'
+      ? tr('journalière', 'daily')
+      : localizedMeta.frequency;
 
   return (
     <section className="bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] rounded-2xl p-5 sm:p-6 shadow-[0_1px_2px_rgba(38,53,47,0.03)] space-y-5">
@@ -117,15 +141,16 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
         <div className="space-y-1">
           <div className="flex items-center gap-2.5 flex-wrap">
             <h3 className="font-serif text-lg font-semibold text-[#26352F] dark:text-[#EDF1EE] tracking-tight">
-              {metadata.name}
+              {localizedMeta.name}
             </h3>
             <span className="text-xs font-mono text-[#78847D] dark:text-[#98A59E]">
-              ({metadata.unitSymbol})
+              ({localizedMeta.unitSymbol})
             </span>
           </div>
           <p className="text-xs text-[#78847D] dark:text-[#98A59E]">
-            {metadata.organization}
-            {metadata.baselinePeriod && ` · Référence ${metadata.baselinePeriod}`}
+            {localizedMeta.organization}
+            {localizedMeta.baselinePeriod &&
+              ` · ${tr('Référence', 'Baseline')} ${localizedMeta.baselinePeriod}`}
           </p>
         </div>
 
@@ -135,9 +160,9 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
           <div className="inline-flex rounded-xl bg-[#F0F3EF] dark:bg-[#171E1B] p-1 border border-[#E7EBE6] dark:border-[#28322D] text-xs">
             {(['10y', '30y', '100y', 'max'] as PeriodFilter[]).map((p) => {
               const labels: Record<PeriodFilter, string> = {
-                '10y': '10 ans',
-                '30y': '30 ans',
-                '100y': '100 ans',
+                '10y': tr('10 ans', '10 yrs'),
+                '30y': tr('30 ans', '30 yrs'),
+                '100y': tr('100 ans', '100 yrs'),
                 max: 'Max',
               };
               const active = period === p;
@@ -162,17 +187,20 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
           <div className="inline-flex items-center rounded-xl bg-[#F0F3EF] dark:bg-[#171E1B] p-1 border border-[#E7EBE6] dark:border-[#28322D] text-xs">
             <span className="px-2 py-1 text-[#78847D] dark:text-[#98A59E] flex items-center gap-1 text-[11px]">
               <Sliders className="w-3 h-3" aria-hidden="true" />
-              <span>Lissage</span>
+              <span>{tr('Lissage', 'Smoothing')}</span>
               <HelpTooltip
-                title="Moyenne mobile"
-                content="Moyenne glissante centrée sur 12 mois, 5 ans ou 10 ans pour atténuer les fluctuations saisonnières ou interannuelles (ex. El Niño) et révéler la tendance de fond."
+                title={tr('Moyenne mobile', 'Moving average')}
+                content={tr(
+                  "Moyenne glissante centrée sur 12 mois, 5 ans ou 10 ans pour atténuer les fluctuations saisonnières ou interannuelles (ex. El Niño) et révéler la tendance de fond.",
+                  'Centered rolling average over 12 months, 5 years, or 10 years to smooth seasonal or interannual fluctuations (e.g., El Niño) and reveal the underlying trend.'
+                )}
               />
             </span>
             {[
-              { w: 0, l: 'Brut' },
+              { w: 0, l: tr('Brut', 'Raw') },
               { w: 12, l: '12m' },
-              { w: 60, l: '5a' },
-              { w: 120, l: '10a' },
+              { w: 60, l: tr('5a', '5y') },
+              { w: 120, l: tr('10a', '10y') },
             ].map((opt) => {
               const active = movingAvgWindow === opt.w;
               return (
@@ -204,11 +232,14 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
               }`}
             >
               <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Tendance</span>
+              <span>{tr('Tendance', 'Trend')}</span>
             </button>
             <HelpTooltip
-              title="Régression linéaire (moindres carrés)"
-              content="Calcule la pente moyenne sur la fenêtre affichée et le coefficient de détermination R²."
+              title={tr('Régression linéaire (moindres carrés)', 'Linear regression (least squares)')}
+              content={tr(
+                'Calcule la pente moyenne sur la fenêtre affichée et le coefficient de détermination R².',
+                'Computes the average slope over the displayed window and the coefficient of determination R².'
+              )}
             />
           </div>
         </div>
@@ -219,10 +250,10 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="bg-[#F7F8F5] dark:bg-[#171E1B] border border-[#E7EBE6] dark:border-[#28322D] rounded-xl p-3">
             <span className="text-[11px] text-[#78847D] dark:text-[#98A59E] block">
-              Dernière mesure
+              {tr('Dernière mesure', 'Latest observation')}
             </span>
             <div className="text-base font-mono font-semibold text-[#26352F] dark:text-[#EDF1EE] tabular-nums mt-0.5">
-              {formatScientificValue(stats.lastVal, metadata.unitSymbol)}
+              {formatScientificValue(stats.lastVal, localizedMeta.unitSymbol, 2, language)}
             </div>
             <span className="text-[11px] font-mono text-[#78847D] dark:text-[#98A59E]">
               {filteredData[filteredData.length - 1]?.timestamp}
@@ -231,7 +262,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
 
           <div className="bg-[#F7F8F5] dark:bg-[#171E1B] border border-[#E7EBE6] dark:border-[#28322D] rounded-xl p-3">
             <span className="text-[11px] text-[#78847D] dark:text-[#98A59E] block">
-              Variation sur la plage
+              {tr('Variation sur la plage', 'Change over range')}
             </span>
             <div
               className={`text-base font-mono font-semibold tabular-nums mt-0.5 ${
@@ -243,34 +274,34 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
               }`}
             >
               {stats.delta > 0 ? '+' : ''}
-              {formatScientificValue(stats.delta, metadata.unitSymbol)}
+              {formatScientificValue(stats.delta, localizedMeta.unitSymbol, 2, language)}
             </div>
             <span className="text-[11px] font-mono text-[#78847D] dark:text-[#98A59E]">
-              Depuis {filteredData[0]?.timestamp}
+              {tr('Depuis', 'Since')} {filteredData[0]?.timestamp}
             </span>
           </div>
 
           <div className="bg-[#F7F8F5] dark:bg-[#171E1B] border border-[#E7EBE6] dark:border-[#28322D] rounded-xl p-3">
             <span className="text-[11px] text-[#78847D] dark:text-[#98A59E] block">
-              Minimum observé
+              {tr('Minimum observé', 'Observed minimum')}
             </span>
             <div className="text-base font-mono font-semibold text-[#26352F] dark:text-[#EDF1EE] tabular-nums mt-0.5">
-              {formatScientificValue(stats.minVal, metadata.unitSymbol)}
+              {formatScientificValue(stats.minVal, localizedMeta.unitSymbol, 2, language)}
             </div>
             <span className="text-[11px] text-[#78847D] dark:text-[#98A59E]">
-              Sur la fenêtre active
+              {tr('Sur la fenêtre active', 'Within active window')}
             </span>
           </div>
 
           <div className="bg-[#F7F8F5] dark:bg-[#171E1B] border border-[#E7EBE6] dark:border-[#28322D] rounded-xl p-3">
             <span className="text-[11px] text-[#78847D] dark:text-[#98A59E] block">
-              Maximum observé
+              {tr('Maximum observé', 'Observed maximum')}
             </span>
             <div className="text-base font-mono font-semibold text-[#26352F] dark:text-[#EDF1EE] tabular-nums mt-0.5">
-              {formatScientificValue(stats.maxVal, metadata.unitSymbol)}
+              {formatScientificValue(stats.maxVal, localizedMeta.unitSymbol, 2, language)}
             </div>
             <span className="text-[11px] text-[#78847D] dark:text-[#98A59E]">
-              Sur la fenêtre active
+              {tr('Sur la fenêtre active', 'Within active window')}
             </span>
           </div>
         </div>
@@ -292,7 +323,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
               stroke={palette.axis}
               tick={{ fontSize: 11, fill: palette.tick, fontFamily: 'var(--font-mono)' }}
               domain={['auto', 'auto']}
-              unit={` ${metadata.unitSymbol}`}
+              unit={` ${localizedMeta.unitSymbol}`}
               width={72}
             />
             <Tooltip
@@ -305,26 +336,26 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
                 fontSize: '12px',
               }}
               labelStyle={{ color: palette.tooltipMuted, fontFamily: 'var(--font-mono)', marginBottom: '4px' }}
-              labelFormatter={(lbl: any) => formatYearOrMonth(String(lbl ?? ''))}
+              labelFormatter={(lbl: any) => formatYearOrMonth(String(lbl ?? ''), language)}
               formatter={(val: any, name: any) => {
                 if (val === null || val === undefined) return ['—', String(name || '')];
                 const num = Number(val);
                 const nameStr = String(name || '');
                 const labelMap: Record<string, string> = {
-                  value: metadata.shortName || 'Mesure brute',
-                  movingAvg: `Moyenne mobile (${movingAvgWindow} pts)`,
-                  trend: 'Tendance linéaire',
+                  value: localizedMeta.shortName || tr('Mesure brute', 'Raw observation'),
+                  movingAvg: tr(`Moyenne mobile (${movingAvgWindow} pts)`, `Moving average (${movingAvgWindow} pts)`),
+                  trend: tr('Tendance linéaire', 'Linear trend'),
                 };
-                return [`${num.toFixed(3)} ${metadata.unitSymbol}`, labelMap[nameStr] || nameStr];
+                return [`${num.toFixed(3)} ${localizedMeta.unitSymbol}`, labelMap[nameStr] || nameStr];
               }}
             />
             <Legend
               wrapperStyle={{ fontSize: '11.5px', paddingTop: '10px' }}
               formatter={(val) => {
                 const labelMap: Record<string, string> = {
-                  value: 'Observations',
-                  movingAvg: `Moyenne lissée (${movingAvgWindow} pts)`,
-                  trend: 'Régression linéaire',
+                  value: tr('Observations', 'Observations'),
+                  movingAvg: tr(`Moyenne lissée (${movingAvgWindow} pts)`, `Smoothed average (${movingAvgWindow} pts)`),
+                  trend: tr('Régression linéaire', 'Linear regression'),
                 };
                 return (
                   <span className="text-[#526059] dark:text-[#B8C4BD]">
@@ -378,10 +409,10 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
         <div className="bg-[#F8EDE9]/60 dark:bg-[#311E19]/60 border border-[#E8CEC6] dark:border-[#54342B] rounded-xl px-4 py-2.5 text-xs text-[#26352F] dark:text-[#EDF1EE] flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums">
             <span>
-              Pente :{' '}
+              {tr('Pente :', 'Slope:')}{' '}
               <strong>
                 {trendResult.slope > 0 ? '+' : ''}
-                {trendResult.slope} {metadata.unitSymbol}/pt
+                {trendResult.slope} {localizedMeta.unitSymbol}/pt
               </strong>
             </span>
             <span>
@@ -389,7 +420,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
             </span>
           </div>
           <span className="text-[11px] text-[#78847D] dark:text-[#B8C4BD]">
-            Régression linéaire par moindres carrés
+            {tr('Régression linéaire par moindres carrés', 'Ordinary least-squares linear regression')}
           </span>
         </div>
       )}
@@ -401,23 +432,23 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
             <StatusBadge
               status={
                 status ||
-                (metadata.provenanceType === 'embedded_historical'
+                (localizedMeta.provenanceType === 'embedded_historical'
                   ? ('embedded_historical' as const)
                   : ('live' as const))
               }
               lastObservationDate={lastObs}
-              retrievedAt={metadata.retrievedAt}
+              retrievedAt={localizedMeta.retrievedAt}
               compact
             />
             <span className="text-[#78847D] dark:text-[#98A59E]">
-              Source :{' '}
+              {tr('Source :', 'Source:')}{' '}
               <a
-                href={metadata.sourceUrl}
+                href={localizedMeta.sourceUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="text-[#365C4A] dark:text-[#8CAE96] hover:underline font-medium inline-flex items-center gap-1"
               >
-                {metadata.organization} · {metadata.source}
+                {localizedMeta.organization} · {localizedMeta.source}
                 <ExternalLink className="w-3 h-3" aria-hidden="true" />
               </a>
             </span>
@@ -425,26 +456,33 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono text-[#78847D] dark:text-[#98A59E] tabular-nums">
             <span>
-              Dernière obs. : <strong className="text-[#26352F] dark:text-[#EDF1EE]">{lastObs}</strong>
+              {tr('Dernière obs. :', 'Latest obs.:')}{' '}
+              <strong className="text-[#26352F] dark:text-[#EDF1EE]">{lastObs}</strong>
             </span>
             <span>·</span>
             <span>
-              Extraction : <strong className="text-[#26352F] dark:text-[#EDF1EE]">{metadata.retrievedAt}</strong>
+              {tr('Extraction :', 'Retrieved:')}{' '}
+              <strong className="text-[#26352F] dark:text-[#EDF1EE]">{localizedMeta.retrievedAt}</strong>
             </span>
             <span>·</span>
-            <span>Fréq. : {metadata.frequency}</span>
+            <span>
+              {tr('Fréq. :', 'Freq.:')} {frequencyLabel}
+            </span>
           </div>
         </div>
 
-        {(metadata.isDerived || metadata.calculationMethod) && (
+        {(localizedMeta.isDerived || localizedMeta.calculationMethod) && (
           <CollapsiblePanel
-            title="Méthode de calcul et dérivation"
+            title={tr('Méthode de calcul et dérivation', 'Calculation & derivation method')}
             icon={<Calculator className="w-4 h-4" />}
             defaultOpen={false}
           >
             <p className="text-xs text-[#526059] dark:text-[#B8C4BD] font-mono leading-relaxed">
-              {metadata.calculationMethod ||
-                'Série dérivée par agrégation temporelle et pondération physique.'}
+              {localizedMeta.calculationMethod ||
+                tr(
+                  'Série dérivée par agrégation temporelle et pondération physique.',
+                  'Series derived through temporal aggregation and physical weighting.'
+                )}
             </p>
           </CollapsiblePanel>
         )}

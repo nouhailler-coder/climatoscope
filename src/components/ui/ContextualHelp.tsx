@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { HelpCircle, Info } from 'lucide-react';
+import { useLanguage } from '../../context/LanguageContext';
 
 export interface ContextualHelpProps {
   content: React.ReactNode;
@@ -16,6 +17,7 @@ export const ContextualHelp: React.FC<ContextualHelpProps> = ({
   iconClassName = 'w-4 h-4 text-[#78847D] hover:text-[#365C4A] dark:text-[#98A59E] dark:hover:text-[#8CAE96]',
   variant = 'help',
 }) => {
+  const { tr } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -46,7 +48,7 @@ export const ContextualHelp: React.FC<ContextualHelpProps> = ({
         onFocus={() => setIsOpen(true)}
         onBlur={() => setIsOpen(false)}
         className="p-1 rounded-md hover:bg-[#F0F3EF] dark:hover:bg-[#25302B] transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#365C4A]"
-        aria-label={title || 'En savoir plus'}
+        aria-label={title || tr('En savoir plus', 'Learn more')}
         aria-expanded={isOpen}
       >
         <IconComponent className={`${iconClassName} transition-colors`} aria-hidden="true" />

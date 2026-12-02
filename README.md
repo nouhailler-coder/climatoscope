@@ -1,25 +1,26 @@
 <div align="center">
 
-  <img src="public/icon.svg" alt="ClimatOSCOPE Logo" width="96" height="96" />
+  <img src="public/icon.svg" alt="Logo ClimatOSCOPE" width="96" height="96" />
 
   # 🌍 ClimatOSCOPE
-  
-  ### *Comprendre le climat à partir des mesures physiques directes*
-  
-  **Observatoire scientifique open-data · Séries temporelles d'organismes de recherche internationaux · Architecture Progressive Web App (PWA) Offline-First**
 
-  [![Version](https://img.shields.io/badge/Version-v0.7.0-cyan.svg)](https://github.com)
-  [![Cloudflare Pages](https://img.shields.io/badge/Deploy-Cloudflare%20Pages-orange?logo=cloudflare)](https://pages.cloudflare.com)
-  [![PWA Ready](https://img.shields.io/badge/PWA-Installable%20Offline-emerald?logo=pwa)](https://web.dev/progressive-web-apps/)
-  [![Test Suite](https://img.shields.io/badge/Vitest-27%20passed-brightgreen.svg?logo=vitest)](https://vitest.dev)
-  [![License](https://img.shields.io/badge/Licence-MIT%20%2F%20Open%20Data-blue.svg)](LICENSE)
+  ### *Observatoire scientifique open-data · Moins de bruit visuel, plus de clarté scientifique*
 
-  <br />
+  **Séries instrumentales directes d'instituts internationaux · Interface bilingue FR/EN · Progressive Web App (PWA) Offline-First**
 
-  <img src="public/screenshot-dashboard.jpg" alt="Capture d'écran du tableau de bord ClimatOSCOPE" width="100%" style="border-radius: 12px; box-shadow: 0 20px 40px rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.1);" />
+  [![Version](https://img.shields.io/badge/Version-v0.8.0-365C4A.svg?style=flat-square)](CHANGELOG.md)
+  [![Cloudflare Pages](https://img.shields.io/badge/Deploy-Cloudflare%20Pages-F38020?style=flat-square&logo=cloudflare&logoColor=white)](https://climatoscope.pages.dev/)
+  [![PWA Ready](https://img.shields.io/badge/PWA-Installable%20%26%20Offline-789681?style=flat-square&logo=pwa&logoColor=white)](https://web.dev/progressive-web-apps/)
+  [![Langues](https://img.shields.io/badge/Langues-FR%20%7C%20EN-719DB5?style=flat-square)](README.md)
+  [![Vitest](https://img.shields.io/badge/Vitest-27%20tests%20valid%C3%A9s-365C4A?style=flat-square&logo=vitest&logoColor=white)](https://vitest.dev)
+  [![Licence](https://img.shields.io/badge/Licence-MIT%20%2F%20Open%20Data-26352F?style=flat-square)](LICENSE)
 
   <br />
-  <em>Vue du tableau de bord multi-indicateurs avec navigation catégorisée, thèmes Sombre/Clair et traçabilité scientifique de bout en bout.</em>
+
+  <img src="public/screenshot-dashboard.jpg" alt="Capture d'écran du tableau de bord ClimatOSCOPE" width="100%" style="border-radius: 16px; border: 1px solid #E7EBE6;" />
+
+  <br />
+  <sub><em>Tableau de bord Light Scientific de ClimatOSCOPE : navigation par catégories, barre d'outils rapide, thème Clair/Sombre, guides contextuels et traçabilité scientifique complète.</em></sub>
 
 </div>
 
@@ -27,146 +28,153 @@
 
 ## 📌 Sommaire
 
-- [✨ Points Forts & Fonctionnalités](#-points-forts--fonctionnalités)
-- [📱 Installation de l'Application (PWA)](#-installation-de-lapplication-pwa)
+- [✨ Points Forts & Nouveautés (v0.8.0)](#-points-forts--nouveautés-v080)
+- [📲 Bouton « Installer l'application » & Logo PWA](#-bouton-installer-lapplication--logo-pwa)
+- [🍔 Menu Hamburger Catégorisé & Navigation](#-menu-hamburger-catégorisé--navigation)
 - [⚙️ Paramètres Système & Mises à Jour Automatiques](#️-paramètres-système--mises-à-jour-automatiques)
-- [🌓 Mode Sombre & Ergonomie Visuelle](#-mode-sombre--ergonomie-visuelle)
-- [🧭 Onboarding Légal & Guides Contextuels](#-onboarding-légal--guides-contextuels)
-- [🔬 Catalogue des Modules Scientifiques](#-catalogue-des-modules-scientifiques)
-- [☁️ Déploiement Optimisé Cloudflare Pages](#️-déploiement-optimisé-cloudflare-pages)
+- [🌓 Thèmes Light Scientific & Dark Observatory](#-thèmes-light-scientific--dark-observatory)
+- [🧭 Onboarding Légal, Guides Contextuels & Infobulles](#-onboarding-légal-guides-contextuels--infobulles)
+- [🔬 Catalogue des 14 Modules Scientifiques](#-catalogue-des-14-modules-scientifiques)
+- [☁️ Déploiement Cloudflare Pages](#️-déploiement-cloudflare-pages)
 - [💻 Développement & Commandes](#-développement--commandes)
 - [⚖️ Clause de Non-Responsabilité](#️-clause-de-non-responsabilité)
 
 ---
 
-## ✨ Points Forts & Fonctionnalités
-
-ClimatOSCOPE est conçu pour offrir aux citoyens, étudiants, ingénieurs et chercheurs une interface transparente, rigoureuse et sans filtre partisan :
+## ✨ Points Forts & Nouveautés (v0.8.0)
 
 | Pilier | Description |
 | :--- | :--- |
-| **Zéro Donnée Fictive** | 100% des séries proviennent de dépôts publics vérifiables (NASA, NOAA, Berkeley Earth, LASP, SILSO, ECMWF). |
-| **Menu Hamburger Catégorisé** | Tiroir latéral structuré en 6 catégories claires pour naviguer aisément entre les 14 modules. |
-| **Mises à Jour en Arrière-Plan** | Système autonome de détection et rafraîchissement régulier des versions et données en cache. |
-| **PWA Installable en 1 Clic** | Bouton universel « Installer l'application » pour mobile (iOS/Android) et desktop (Chrome, Edge, macOS, Windows). |
-| **Thème Sombre Observatoire** | Interface soignée haute lisibilité avec bascule instantanée vers un thème clair. |
-| **Épistémologie & Garde-fous** | Distinction stricte entre corrélation mathématique et causalité physique démontrée. |
-| **Offline-First & Résilience** | Cache local persistant via **IndexedDB** et Service Worker (Workbox). Aucune coupure réseau ne bloque l'analyse. |
+| 📊 **Zéro Donnée Fictive** | 100 % des séries proviennent des dépôts publics vérifiables (NASA, NOAA, Berkeley Earth, LASP, SILSO, NSIDC, Copernicus ECMWF). |
+| 🎨 **Direction Light Scientific** | Design éditorial lumineux (`#F7F8F5`) inspiré des revues scientifiques modernes, avec bascule instantanée vers le **Thème Sombre**. |
+| 🍔 **Menu Hamburger Catégorisé** | Tiroir latéral structuré par thématique scientifique + barre d'icônes d'accès rapide sous l'en-tête. |
+| 🔄 **Auto-Actualisation Silencieuse** | Détection régulière et installation automatique en arrière-plan via Service Worker (`SKIP_WAITING`) et manifeste `/version.json`. |
+| 📲 **Bouton « Installer l'application »** | Accès permanent dans l'en-tête et le menu pour installer ClimatOSCOPE sur mobile (iOS/Android) ou ordinateur en un geste. |
+| 🧭 **Onboarding & Infobulles Partout** | Accueil en 2 étapes avec clause de non-responsabilité + bandeau contextuel et infobulles `?` sur **chacun des 14 écrans**. |
+| 🌐 **Bilingue Français / Anglais** | Traduction intégrale de l'interface, des graphiques, des métadonnées et des guides pédagogiques. |
+| 📡 **Architecture Offline-First** | Persistance locale via **IndexedDB** et mise en cache Workbox pour consulter toutes les séries même hors ligne. |
 
 ---
 
-## 📱 Installation de l'Application (PWA)
+## 📲 Bouton « Installer l'application » & Logo PWA
 
-ClimatOSCOPE est une **Progressive Web App (PWA)** certifiée. Elle peut être installée comme une application native sans passer par les stores d'applications :
+ClimatOSCOPE embarque un logo dédié (**Light Scientific** : anneau de calibration vert sauge, globe océanique bleu scientifique, courbe ascendante vert forêt et point de mesure terracotta) généré aux formats **SVG**, **PNG 192×192**, **512×512**, **Maskable 512×512** et **Apple Touch Icon 180×180**.
 
-* 🖥️ **Sur Ordinateur (Chrome, Edge, Brave, Safari) :** Cliquez sur le bouton bleu **« Installer l'app »** situé dans l'en-tête ou dans le menu Hamburger. Une boîte de dialogue du navigateur vous invitera à ajouter l'application à votre bureau.
-* 📱 **Sur Mobile Android :** Le bouton déclenche l'invite native d'installation pour créer une icône autonome sur l'écran d'accueil avec affichage plein écran.
-* 🍏 **Sur iPhone / iPad (Safari iOS) :** Cliquez sur le bouton d'installation pour ouvrir le guide pas-à-pas interactif (*Bouton Partager* <kbd>⎙</kbd> → *Sur l'écran d'accueil* <kbd>＋</kbd>).
+Pour aider les utilisateurs novices à ajouter l'observatoire sur leur écran d'accueil :
+
+* 🖥️ **Ordinateur (Chrome, Edge, Brave, macOS, Windows) :** Cliquez sur le bouton **« Installer l'app »** directement visible dans la barre supérieure (ou dans le menu Hamburger). Si le navigateur supporte l'invite native, l'installation démarre en 1 clic ; sinon, un guide pas-à-pas s'ouvre.
+* 📱 **Android (Chrome / Samsung Internet) :** Déclenche l'installation native sur l'écran d'accueil en mode autonome plein écran (`standalone`).
+* 🍏 **iPhone / iPad (Safari iOS) :** Ouvre une modale pédagogique illustrée (*Bouton Partager* <kbd>⎙</kbd> → *Sur l'écran d'accueil* <kbd>＋</kbd>).
+* ✨ Une fois l'application lancée depuis votre bureau ou téléphone en mode installé (`standalone`), le bouton d'installation s'efface automatiquement pour laisser place aux données.
+
+---
+
+## 🍔 Menu Hamburger Catégorisé & Navigation
+
+L'accès à l'ensemble de l'observatoire s'appuie sur deux niveaux ergonomiques complémentaires :
+
+1. **Menu Hamburger latéral (`NavDrawer`) :** Organise les 14 modules en **6 catégories scientifiques** (*Observatoire*, *Températures & Climat*, *Atmosphère & Gaz à Effet de Serre*, *Cycles Naturels & Énergie*, *Océans & Cryosphère*, *Outils & Méthode*) et centralise les raccourcis vers **Installer l'app**, **Paramètres système** et **Mentions légales**.
+2. **Barre d'outils rapide (`ToolIconBar`) :** Située juste sous la barre supérieure, elle affiche en un coup d'œil les icônes de tous les modules pour éviter d'oublier un outil d'exploration.
 
 ---
 
 ## ⚙️ Paramètres Système & Mises à Jour Automatiques
 
-Accessible depuis l'icône <kbd>⚙️</kbd> de l'en-tête ou le menu Hamburger, le panneau **Paramètres Système** comprend :
+Accessible via l'icône <kbd>⚙️</kbd> dans l'en-tête ou depuis le menu Hamburger, la fenêtre **Paramètres système** fournit :
 
-1. **Date de Sortie Officielle :** Horodatage certifié de la version déployée (`20 octobre 2026`).
-2. **Date de la Dernière Vérification :** Horodatage exact de la dernière interrogation du serveur.
-3. **Bouton « Vérifier les mises à jour » :** Lance une interrogation immédiate du Service Worker et de la signature applicative.
-4. **Bouton « Forcer la mise à jour » :** Purge instantanément tous les caches (Service Worker, CacheStorage, IndexedDB) et recharge la dernière version propre.
-5. **Worker Automatique en Arrière-Plan :** Vérifie automatiquement la disponibilité de nouvelles versions :
-   - Toutes les 30 minutes de manière transparente ;
-   - Dès que l'onglet redevient actif après une mise en veille ;
-   - Dès que l'appareil retrouve sa connexion réseau.
-
----
-
-## 🌓 Mode Sombre & Ergonomie Visuelle
-
-L'application propose deux ambiances chromatiques adaptées à tous les environnements :
-- **Thème Sombre (par défaut) :** Palette spatiale basée sur *Slate 950*, optimisée pour les écrans OLED, réduisant la fatigue visuelle lors de l'étude prolongée des graphiques.
-- **Thème Clair :** Palette claire et contrastée conçue pour les projections en salle de cours ou les impressions.
-- Changement instantané avec synchronisation `localStorage` et mise à jour de la balise HTML `meta name="theme-color"`.
+| Contrôle / Indicateur | Rôle |
+| :--- | :--- |
+| 📅 **Date de sortie** | Affiche la date officielle de la version déployée (`2 décembre 2026` · `v0.8.0`). |
+| 🕒 **Dernière vérification** | Horodatage exact du dernier contrôle effectué auprès du serveur. |
+| 📥 **Dernière mise à jour auto** | Horodatage de la dernière installation silencieuse appliquée en arrière-plan. |
+| 🔍 **Bouton « Vérifier les mises à jour »** | Interroge immédiatement le Service Worker et le manifeste distant `/version.json`. |
+| ⚡ **Bouton « Forcer la mise à jour »** | Purge l'intégralité des caches (`CacheStorage` + Service Worker) et recharge proprement la dernière version. |
+| 🤖 **Moteur en arrière-plan** | Vérifie automatiquement la disponibilité d'une nouvelle version **toutes les 30 minutes**, lors du retour sur l'onglet (`visibilitychange`) et à la reconnexion Internet (`online`), puis l'installe automatiquement. |
 
 ---
 
-## 🧭 Onboarding Légal & Guides Contextuels
+## 🌓 Thèmes Light Scientific & Dark Observatory
 
-- **Onboarding de Bienvenue :** À la première ouverture (ou via le bouton *Mentions Légales*), une modale explicite rappelle la neutralité de l'outil et détaille la provenance des données.
-- **Clause de Non-Responsabilité :** L'éditeur décline formellement toute responsabilité légale quant à l'exactitude, l'exhaustivité ou l'usage fait des données scientifiques fournies.
-- **Guides Contextuels Déroulants sur Chaque Écran :** Chaque module dispose d'un bandeau pédagogique repliable détaillant :
-  - *Ce que mesure cet écran* ;
-  - *Source officielle & Méthode de calcul* ;
-  - *Clé d'interprétation physique*.
-- **Infobulles Interactives (`?`) :** Présentes à côté de chaque champ, filtre de profondeur, curseur d'éruption ou sélecteur géographique pour expliquer leur signification.
+- ☀️ **Thème Light Scientific (par défaut) :** Fond minéral apaisant (`#F7F8F5`), surfaces blanches (`#FFFFFF`), accents vert forêt (`#365C4A`), vert sauge (`#789681`), bleu scientifique (`#719DB5`) et terracotta douce.
+- 🌙 **Thème Sombre Observatoire :** Bascule instantanée sur des tons ardoise sombre (`#111614` / `#1D2522`) adaptés au travail de nuit ou aux écrans OLED.
+- 💾 Persistance automatique dans `localStorage` et mise à jour dynamique de la balise `<meta name="theme-color">`.
 
 ---
 
-## 🔬 Catalogue des Modules Scientifiques
+## 🧭 Onboarding Légal, Guides Contextuels & Infobulles
 
-```
-┌────────────────────────────────────────────────────────────────────────┐
-│                          CATÉGORIES DU MENU                            │
-├──────────────────────────┬─────────────────────────────────────────────┤
-│ 1. Vue d'ensemble        │ 📊 Observatoire Général Multi-Indicateurs   │
-│ 2. Climat & Températures │ 🌡️ Température Globale (GISS, NOAA, Berkeley)│
-│                          │ 🌎 Réanalyses ERA5 & Amplification Polaire  │
-│ 3. Gaz à Effet de Serre  │ 🧪 Mauna Loa CO₂ & Scripps Keeling Curve    │
-│                          │ 💨 Méthane (CH₄), Protoxyde (N₂O) & AGGI    │
-│                          │ ☁️ Aérosols Troposphériques CAMS & Twomey   │
-│ 4. Cycles Naturels       │ ☀️ Irradiance Solaire LISIRD (TSI) & SILSO  │
-│                          │ 🌋 Volcanisme & Forçage Stratosphérique SAOD│
-│ 5. Océans & Glaces       │ 🌊 Contenu Thermique OHC (Argo 0-2000m)     │
-│                          │ 🧊 Banquise Arctique & Antarctique (NSIDC)  │
-│                          │ 🌐 Bilan Radiatif CERES au Sommet (TOA)     │
-│ 6. Outils & Méthode      │ ☀️ Climatologie Locale Solaire NASA POWER   │
-│                          │ ⚖️ Comparateur Multi-Séries & Corrélation    │
-│                          │ 📚 Registre des Sources & Cache IndexedDB   │
-│                          │ ❓ Guide Épistémologique « Comment Lire ? » │
-└──────────────────────────┴─────────────────────────────────────────────┘
-```
+1. **Onboarding initial en 2 étapes :**
+   - *Étape 1 — Bienvenue :* Présentation guidée du menu par catégories, des mises à jour automatiques, du sélecteur bilingue et de la rigueur méthodologique.
+   - *Étape 2 — Mentions légales :* Affichage explicite de la clause de non-responsabilité précisant que l'auteur et éditeur n'est pas responsable des données fournies ni des décisions prises à partir des séries affichées.
+2. **Onboarding contextuel sur chaque écran (`ContextualBanner`) :**
+   - Dépliable à la demande via *« Comment fonctionne cet écran ? »*, il explique en 4 rubriques claires : **Comment utiliser cet écran**, **Ce que mesure cet écran**, **Source officielle & Méthode** et **Repère d'interprétation**.
+3. **Infobulles interactives (`HelpTooltip` `?`) :**
+   - Présentes sur les en-têtes, les sélecteurs d'indicateurs, les curseurs de simulation (méthane CH₄, albédo, SO₂ volcanique, dépollution CAMS), les champs de coordonnées GPS (`Lat / Lon`), les filtres de profondeur, les modes de normalisation et la barre de recherche du registre.
 
 ---
 
-## ☁️ Déploiement Optimisé Cloudflare Pages
+## 🔬 Catalogue des 14 Modules Scientifiques
 
-Le projet est conçu pour être déployé sur **Cloudflare Pages** :
+| Catégorie | Module | Sources Officielles |
+| :--- | :--- | :--- |
+| 🧭 **Vue d'ensemble** | **Observatoire général** | Synthèse multi-indicateurs (NASA, NOAA, NSIDC) |
+| 🌡️ **Températures & Climat** | **Température globale** | NASA GISTEMP v4 · NOAA GlobalTemp · Berkeley Earth |
+| 🧭 **Températures & Climat** | **Températures zonales** | Copernicus ERA5 · NASA GISS (amplification arctique) |
+| 🧪 **Atmosphère & GES** | **CO₂ & gaz à effet de serre** | NOAA GML Mauna Loa · Scripps Keeling · CH₄ · N₂O · AGGI |
+| 🌫️ **Atmosphère & GES** | **Aérosols troposphériques** | Copernicus CAMS · CEDS (effet Twomey & OMI 2020) |
+| ☀️ **Cycles Naturels** | **Activité & cycles solaires** | LASP LISIRD (TSI) · WDC-SILSO (taches solaires) |
+| 🌋 **Cycles Naturels** | **Volcanisme & SAOD** | NASA GISS · Smithsonian GVP (Sato & Hansen) |
+| ☀️ **Cycles Naturels** | **Rayonnement au sol (POWER)** | NASA Langley POWER (`ALLSKY_SFC_SW_DWN` sur carte monde) |
+| 🌊 **Océans & Cryosphère** | **Contenu thermique océanique** | Réseau Argo · NOAA NCEI (0–2000 m & 0–700 m) |
+| 🧊 **Océans & Cryosphère** | **Banquise polaire** | NSIDC Sea Ice Index (Arctique sept. & Antarctique févr.) |
+| 🌐 **Océans & Cryosphère** | **Bilan radiatif CERES** | NASA Langley CERES EBAF (TOA Net, OLR, Albédo) |
+| ⚖️ **Outils & Méthode** | **Comparateur multi-séries** | Z-Score, Indice 100, Pearson r, nuage de dispersion |
+| 📚 **Outils & Méthode** | **Sources & traçabilité** | Registre Open Data, filtres de provenance & cache IndexedDB |
+| 📖 **Outils & Méthode** | **Comprendre les graphiques** | 11 fiches épistémologiques (anomalies, forçage, causalité) |
 
-* **Zéro fichier `bun.lock` :** Utilisation stricte de standard `npm` et `package-lock.json` pour éviter tout échec de build sur l'environnement Cloudflare.
-* **Routage SPA :** Fichier `public/_redirects` configuré pour rediriger toutes les routes vers `index.html` (`/*  /index.html  200`).
-* **Politique d'en-têtes HTTP (`public/_headers`) :**
-  - Cache immuable de 1 an sur les assets statiques avec hash (`/assets/*`).
-  - Cache désactivé (`max-age=0, no-cache`) sur `sw.js` et `manifest.webmanifest` pour garantir l'installation immédiate des mises à jour.
-  - En-têtes de sécurité : `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`.
+---
+
+## ☁️ Déploiement Cloudflare Pages
+
+Le dépôt est configuré pour un déploiement statique fiable sur **Cloudflare Pages** (`npm run build` → `dist/`) :
+
+* **Standard `npm` strict :** Suppression de `bun.lock` et présence de `package-lock.json` + `.npmrc`.
+* **Routage SPA (`public/_redirects`) :** Redirection `/* /index.html 200`.
+* **En-têtes HTTP (`public/_headers`) :**
+  * Cache immutable (`max-age=31536000`) sur `/assets/*` ;
+  * Pas de mise en cache (`no-cache, max-age=0`) sur `/version.json`, `/sw.js` et `/manifest.webmanifest` pour garantir la détection et l'installation immédiates des mises à jour automatiques ;
+  * Protection navigateur : `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`.
 
 ---
 
 ## 💻 Développement & Commandes
 
 ```bash
-# 1. Cloner et installer les dépendances standard
+# 1. Installer les dépendances npm
 npm install
 
-# 2. Lancer le serveur de développement (port 3000)
+# 2. Démarrer le serveur de développement (port 3000)
 npm run dev
 
-# 3. Exécuter la suite de tests automatisés (27 tests)
+# 3. Exécuter la suite complète de tests (27 tests Vitest)
 npm test
 
-# 4. Vérifier la conformité TypeScript
+# 4. Vérifier TypeScript (sans émission)
 npm run lint
 
-# 5. Compiler pour la production (sortie dist/)
-npm run build
+# 5. Vérifier types + tests + build de production + régénérer les icônes PWA
+npm run check
+npm run generate-icons
 ```
 
 ---
 
 ## ⚖️ Clause de Non-Responsabilité
 
-> **Avertissement :** L’éditeur et les contributeurs de l'application ClimatOSCOPE déclinent formellement toute responsabilité quant à l’exactitude, l'exhaustivité, l’actualité ou l’adéquation à un usage particulier des données, calculs, graphiques et séries temporelles présentés. L'application est fournie « en l'état », à des fins purement éducatives et informatives. Les données officielles restent la propriété exclusive des organismes émetteurs respectifs (NASA, NOAA, ECMWF, SILSO, LASP, NSIDC).
+> **Mentions légales :** L'auteur et éditeur de ClimatOSCOPE décline formellement toute responsabilité quant aux données fournies dans l'application, ainsi que quant à leur exactitude, complétude, pérennité ou mise à jour. L'application est mise à disposition « en l'état » à des fins éducatives, scientifiques et informatives ; toutes les séries brutes restent la propriété de leurs organismes producteurs respectifs (NASA, NOAA, Berkeley Earth, LASP, SILSO, NSIDC, Copernicus ECMWF).
 
 ---
 
 <div align="center">
-  <sub>ClimatOSCOPE · Conçu pour l'accès universel et transparent aux données climatiques ouvertes · 2026</sub>
+  <sub>ClimatOSCOPE v0.8.0 · 2 décembre 2026 · Accès ouvert, sobre et vérifiable aux observations climatiques</sub>
 </div>

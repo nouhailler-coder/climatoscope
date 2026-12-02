@@ -1,4 +1,5 @@
 import React from 'react';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface LogoProps {
   className?: string;
@@ -12,6 +13,7 @@ export const ClimatoscopeLogo: React.FC<LogoProps> = ({
   size = 'md',
   showText = true,
 }) => {
+  const { tr } = useLanguage();
   const iconSizes = {
     sm: 'w-8 h-8',
     md: 'w-10 h-10',
@@ -75,7 +77,7 @@ export const ClimatoscopeLogo: React.FC<LogoProps> = ({
             Climat<span className="text-[#365C4A] dark:text-[#8CAE96]">OSCOPE</span>
           </span>
           <span className="text-[11px] text-[#78847D] dark:text-[#98A59E] hidden sm:block">
-            Observatoire des données climatiques
+            {tr('Observatoire des données climatiques', 'Open climate data observatory')}
           </span>
         </div>
       )}

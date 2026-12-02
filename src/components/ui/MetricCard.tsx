@@ -72,19 +72,25 @@ export const MetricCard: React.FC<MetricCardProps> = ({
   loading = false,
 }) => {
   const styles = ACCENT_STYLES[accent];
-  const Wrapper = onClick ? 'button' : 'div';
 
   return (
-    <Wrapper
-      type={onClick ? 'button' : undefined}
-      onClick={onClick}
-      className={`w-full text-left bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] rounded-2xl p-5 flex flex-col justify-between gap-3 transition-all duration-150 ${
+    <div
+      className={`relative w-full text-left bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] rounded-2xl p-5 flex flex-col justify-between gap-3 transition-all duration-150 ${
         onClick
-          ? 'hover:border-[#789681] dark:hover:border-[#6FA186] hover:shadow-[0_6px_20px_rgba(38,53,47,0.06)] cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#365C4A]'
+          ? 'hover:border-[#789681] dark:hover:border-[#6FA186] hover:shadow-[0_6px_20px_rgba(38,53,47,0.06)] group'
           : 'shadow-[0_1px_2px_rgba(38,53,47,0.03)]'
       }`}
     >
-      <div className="flex items-start justify-between gap-2">
+      {onClick && (
+        <button
+          type="button"
+          onClick={onClick}
+          aria-label={actionLabel ? `${label} — ${actionLabel}` : label}
+          className="absolute inset-0 z-0 rounded-2xl cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#365C4A]"
+        />
+      )}
+
+      <div className="relative z-10 flex items-start justify-between gap-2 pointer-events-none">
         <div className="flex items-center gap-2 min-w-0">
           <span className={`w-2 h-2 rounded-full shrink-0 ${styles.dot}`} aria-hidden="true" />
           <span className="text-xs font-medium text-[#78847D] dark:text-[#98A59E] truncate">
@@ -92,16 +98,16 @@ export const MetricCard: React.FC<MetricCardProps> = ({
           </span>
         </div>
         {helpContent && (
-          <div onClick={(e) => e.stopPropagation()}>
+          <div className="pointer-events-auto">
             <HelpTooltip title={helpTitle || label} content={helpContent} />
           </div>
         )}
       </div>
 
       {loading ? (
-        <div className="h-8 w-28 rounded-lg bg-[#F0F3EF] dark:bg-[#26302C] animate-pulse my-1" />
+        <div className="relative z-10 h-8 w-28 rounded-lg bg-[#F0F3EF] dark:bg-[#26302C] animate-pulse my-1 pointer-events-none" />
       ) : (
-        <div className="flex items-baseline gap-1.5 flex-wrap">
+        <div className="relative z-10 flex items-baseline gap-1.5 flex-wrap pointer-events-none">
           <span className={`font-mono text-2xl sm:text-[26px] font-semibold tracking-tight tabular-nums ${styles.value}`}>
             {value}
           </span>
@@ -113,7 +119,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#F0F3EF] dark:border-[#252E2A] text-xs text-[#78847D] dark:text-[#98A59E]">
+      <div className="relative z-10 flex items-center justify-between gap-2 pt-2 border-t border-[#F0F3EF] dark:border-[#252E2A] text-xs text-[#78847D] dark:text-[#98A59E] pointer-events-none">
         <div className="truncate space-y-0.5">
           {trend && (
             <div className="font-mono text-[11.5px] text-[#26352F] dark:text-[#D5DDD8] tabular-nums">
@@ -133,6 +139,6 @@ export const MetricCard: React.FC<MetricCardProps> = ({
           </span>
         )}
       </div>
-    </Wrapper>
+    </div>
   );
 };

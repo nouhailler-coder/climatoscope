@@ -1,9 +1,11 @@
 import React from 'react';
 import { WifiOff, Database } from 'lucide-react';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
+import { useLanguage } from '../../context/LanguageContext';
 
 export const OfflineIndicator: React.FC = () => {
   const isOnline = useOnlineStatus();
+  const { tr } = useLanguage();
 
   if (isOnline) return null;
 
@@ -15,10 +17,10 @@ export const OfflineIndicator: React.FC = () => {
     >
       <WifiOff className="w-4 h-4 shrink-0" aria-hidden="true" />
       <div className="flex flex-col">
-        <span className="font-medium">Mode hors-ligne actif</span>
+        <span className="font-medium">{tr('Mode hors-ligne actif', 'Offline mode active')}</span>
         <span className="text-[11px] opacity-85 flex items-center gap-1">
           <Database className="w-3 h-3" aria-hidden="true" />
-          Lecture des séries en cache local
+          {tr('Lecture des séries en cache local', 'Reading locally cached series')}
         </span>
       </div>
     </div>

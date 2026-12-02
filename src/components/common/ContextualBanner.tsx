@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Info, ChevronDown, Compass, BookOpen, Lightbulb } from 'lucide-react';
+import { Info, ChevronDown, Compass, BookOpen, Lightbulb, HelpCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface ContextualBannerProps {
   screenId: string;
@@ -9,6 +10,7 @@ interface ContextualBannerProps {
   sourceOrg: string;
   methodologyNote: string;
   keyTakeaway?: string;
+  howItWorks?: string;
   defaultOpen?: boolean;
 }
 
@@ -19,8 +21,10 @@ export const ContextualBanner: React.FC<ContextualBannerProps> = ({
   sourceOrg,
   methodologyNote,
   keyTakeaway,
+  howItWorks,
   defaultOpen = false,
 }) => {
+  const { tr } = useLanguage();
   const storageKey = `climatoscope_banner_v2_${screenId}`;
   const [isOpen, setIsOpen] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -58,7 +62,8 @@ export const ContextualBanner: React.FC<ContextualBannerProps> = ({
           </div>
           <div className="min-w-0">
             <div className="text-xs sm:text-sm font-medium text-[#26352F] dark:text-[#EDF1EE] truncate">
-              Note méthodologique — <span className="text-[#365C4A] dark:text-[#8CAE96]">{title}</span>
+              {tr('Guide contextuel de l’écran', 'Screen Contextual Guide')} —{' '}
+              <span className="text-[#365C4A] dark:text-[#8CAE96]">{title}</span>
             </div>
             <p className="text-xs text-[#78847D] dark:text-[#98A59E] truncate hidden sm:block mt-0.5">
               {sourceOrg}
@@ -67,7 +72,11 @@ export const ContextualBanner: React.FC<ContextualBannerProps> = ({
         </div>
 
         <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#78847D] dark:text-[#98A59E] shrink-0">
-          <span className="hidden md:inline">{isOpen ? 'Masquer' : 'Comprendre cette mesure'}</span>
+          <span className="hidden md:inline">
+            {isOpen
+              ? tr('Masquer le guide', 'Hide guide')
+              : tr('Comment fonctionne cet écran ?', 'How does this screen work?')}
+          </span>
           <ChevronDown
             className={`w-4 h-4 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`}
             aria-hidden="true"
@@ -84,11 +93,25 @@ export const ContextualBanner: React.FC<ContextualBannerProps> = ({
             transition={{ duration: 0.18, ease: 'easeOut' }}
             className="overflow-hidden"
           >
-            <div className="px-5 pb-5 pt-3 border-t border-[#F0F3EF] dark:border-[#26302B] bg-[#F7F8F5]/60 dark:bg-[#171E1B]/70 grid grid-cols-1 md:grid-cols-3 gap-5 text-xs">
+            <div
+              className={`px-5 pb-5 pt-3 border-t border-[#F0F3EF] dark:border-[#26302B] bg-[#F7F8F5]/60 dark:bg-[#171E1B]/70 grid grid-cols-1 ${
+                howItWorks ? 'md:grid-cols-2 lg:grid-cols-4' : 'md:grid-cols-3'
+              } gap-5 text-xs`}
+            >
+              {howItWorks && (
+                <div className="space-y-1.5">
+                  <div className="font-medium text-[#365C4A] dark:text-[#8CAE96] flex items-center gap-1.5">
+                    <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{tr('Comment utiliser cet écran', 'How to use this screen')}</span>
+                  </div>
+                  <p className="leading-relaxed text-[#526059] dark:text-[#B8C4BD]">{howItWorks}</p>
+                </div>
+              )}
+
               <div className="space-y-1.5">
                 <div className="font-medium text-[#365C4A] dark:text-[#8CAE96] flex items-center gap-1.5">
                   <Info className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Ce que mesure cet écran</span>
+                  <span>{tr('Ce que mesure cet écran', 'What this screen measures')}</span>
                 </div>
                 <p className="leading-relaxed text-[#526059] dark:text-[#B8C4BD]">{summary}</p>
               </div>
@@ -96,7 +119,7 @@ export const ContextualBanner: React.FC<ContextualBannerProps> = ({
               <div className="space-y-1.5">
                 <div className="font-medium text-[#456D82] dark:text-[#86B3CB] flex items-center gap-1.5">
                   <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Source officielle & Méthode</span>
+                  <span>{tr('Source officielle & Méthode', 'Official Source & Method')}</span>
                 </div>
                 <p className="leading-relaxed text-[#526059] dark:text-[#B8C4BD]">
                   <strong className="text-[#26352F] dark:text-[#EDF1EE] font-medium">{sourceOrg}</strong> — {methodologyNote}
@@ -106,10 +129,14 @@ export const ContextualBanner: React.FC<ContextualBannerProps> = ({
               <div className="space-y-1.5">
                 <div className="font-medium text-[#8F6420] dark:text-[#DFB468] flex items-center gap-1.5">
                   <Lightbulb className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Repère d'interprétation</span>
+                  <span>{tr("Repère d'interprétation", 'Interpretation Key')}</span>
                 </div>
                 <p className="leading-relaxed text-[#526059] dark:text-[#B8C4BD]">
-                  {keyTakeaway || 'Observez la tendance pluridécennale lissée pour distinguer les oscillations naturelles des tendances à long terme.'}
+                  {keyTakeaway ||
+                    tr(
+                      'Observez la tendance pluridécennale lissée pour distinguer les oscillations naturelles des tendances à long terme.',
+                      'Observe the smoothed multi-decadal trend to separate natural short-term variability from long-term shifts.'
+                    )}
                 </p>
               </div>
             </div>

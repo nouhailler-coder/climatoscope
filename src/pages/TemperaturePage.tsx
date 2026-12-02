@@ -28,6 +28,7 @@ import { useDataset } from '../hooks/useDataset';
 import { calculatePearsonCorrelation, calculateLinearTrend } from '../analysis/math';
 import { formatAnomaly } from '../utils/formatters';
 import { useTheme } from '../context/ThemeContext';
+import { useLanguage } from '../context/LanguageContext';
 import { getChartPalette, getDomainColor } from '../styles/themeTokens';
 
 type TempSource =
@@ -39,6 +40,7 @@ type TempSource =
 
 export const TemperaturePage: React.FC = () => {
   const { theme } = useTheme();
+  const { language, tr } = useLanguage();
   const palette = getChartPalette(theme);
   const tempColor = getDomainColor('temperature', theme);
   const noaaColor = getDomainColor('solar', theme);
@@ -135,35 +137,44 @@ export const TemperaturePage: React.FC = () => {
   }, [nasa.dataset, noaa.dataset, berkeley.dataset]);
 
   const sourceOptions: Array<{ id: TempSource; label: string }> = [
-    { id: 'temp-nasa-gistemp', label: 'NASA GISTEMP (Annuel)' },
-    { id: 'temp-nasa-gistemp-monthly', label: 'NASA GISTEMP (Mensuel)' },
+    { id: 'temp-nasa-gistemp', label: tr('NASA GISTEMP (Annuel)', 'NASA GISTEMP (Annual)') },
+    { id: 'temp-nasa-gistemp-monthly', label: tr('NASA GISTEMP (Mensuel)', 'NASA GISTEMP (Monthly)') },
     { id: 'temp-noaa-globaltemp', label: 'NOAA GlobalTemp' },
     { id: 'temp-berkeley-earth', label: 'Berkeley Earth' },
-    { id: 'compare-all', label: 'Comparaison 3 instituts' },
+    { id: 'compare-all', label: tr('Comparaison 3 instituts', '3-institute comparison') },
   ];
 
   const provenanceLabel =
     temp.dataset?.metadata.provenanceType === 'live_feed'
-      ? 'Flux en direct'
-      : 'Historique embarqué';
+      ? tr('Flux en direct', 'Live feed')
+      : tr('Historique embarqué', 'Embedded historical');
 
   const lastFetchText = temp.dataset?.metadata.lastSuccessfulFetch
-    ? new Date(temp.dataset.metadata.lastSuccessfulFetch).toLocaleString('fr-FR', {
-        dateStyle: 'short',
-        timeStyle: 'short',
-      })
+    ? new Date(temp.dataset.metadata.lastSuccessfulFetch).toLocaleString(
+        language === 'en' ? 'en-US' : 'fr-FR',
+        {
+          dateStyle: 'short',
+          timeStyle: 'short',
+        }
+      )
     : temp.status === 'live'
-    ? 'À l’instant'
-    : 'Non actualisé en direct';
+    ? tr('À l’instant', 'Just now')
+    : tr('Non actualisé en direct', 'Not live-refreshed');
 
   return (
     <div className="space-y-8">
       <PageHeader
-        category="Atmosphère & Surface"
-        title="Température globale"
-        description="Reconstructions indépendantes de l’anomalie thermique terre et océan depuis 1880 (NASA GISS, NOAA NCEI et Berkeley Earth)."
-        helpTitle="Séries thermométriques indépendantes"
-        helpContent="GISTEMP v4 applique une interpolation jusqu'à 1 200 km, NOAA GlobalTemp utilise un maillage 5°×5° et Berkeley Earth un krigeage géostatistique sur plus de 30 000 stations."
+        category={tr('Atmosphère & Surface', 'Atmosphere & Surface')}
+        title={tr('Température globale', 'Global temperature')}
+        description={tr(
+          'Reconstructions indépendantes de l’anomalie thermique terre et océan depuis 1880 (NASA GISS, NOAA NCEI et Berkeley Earth).',
+          'Independent reconstructions of global land and ocean temperature anomalies since 1880 (NASA GISS, NOAA NCEI, and Berkeley Earth).'
+        )}
+        helpTitle={tr('Séries thermométriques indépendantes', 'Independent temperature records')}
+        helpContent={tr(
+          "GISTEMP v4 applique une interpolation jusqu'à 1 200 km, NOAA GlobalTemp utilise un maillage 5°×5° et Berkeley Earth un krigeage géostatistique sur plus de 30 000 stations.",
+          'GISTEMP v4 applies spatial interpolation up to 1,200 km, NOAA GlobalTemp uses a 5°×5° grid, and Berkeley Earth applies geostatistical kriging across over 30,000 stations.'
+        )}
         actions={
           <>
             <StatusBadge
@@ -183,24 +194,38 @@ export const TemperaturePage: React.FC = () => {
           label="NASA GISTEMP v4"
           accent="terracotta"
           loading={nasa.loading}
-          value={latestNasa?.value != null ? formatAnomaly(latestNasa.value) : 'Donnée indisponible'}
+          value={
+            latestNasa?.value != null
+              ? formatAnomaly(latestNasa.value)
+              : tr('Donnée indisponible', 'Data unavailable')
+          }
           unit={latestNasa?.value != null ? '°C' : undefined}
           referenceDate={latestNasa?.timestamp}
-          sublabel="Réf. 1951–1980"
+          sublabel={tr('Réf. 1951–1980', 'Base 1951–1980')}
           helpTitle="NASA GISS GISTEMP v4"
-          helpContent="Moyenne annuelle terre et océan (GHCN v4 + ERSST v5) exprimée en écart à la période de référence 1951–1980."
+          helpContent={tr(
+            'Moyenne annuelle terre et océan (GHCN v4 + ERSST v5) exprimée en écart à la période de référence 1951–1980.',
+            'Annual land and ocean mean (GHCN v4 + ERSST v5) expressed as departure from the 1951–1980 baseline.'
+          )}
         />
 
         <MetricCard
           label="NOAA GlobalTemp"
           accent="ochre"
           loading={noaa.loading}
-          value={latestNoaa?.value != null ? formatAnomaly(latestNoaa.value) : 'Donnée indisponible'}
+          value={
+            latestNoaa?.value != null
+              ? formatAnomaly(latestNoaa.value)
+              : tr('Donnée indisponible', 'Data unavailable')
+          }
           unit={latestNoaa?.value != null ? '°C' : undefined}
           referenceDate={latestNoaa?.timestamp}
-          sublabel="Réf. 1901–2000"
+          sublabel={tr('Réf. 1901–2000', 'Base 1901–2000')}
           helpTitle="NOAA NCEI GlobalTemp"
-          helpContent="Reconstruction indépendante de la NOAA calculée par rapport à la moyenne du XXe siècle (1901–2000)."
+          helpContent={tr(
+            'Reconstruction indépendante de la NOAA calculée par rapport à la moyenne du XXe siècle (1901–2000).',
+            'Independent NOAA reconstruction computed relative to the 20th-century mean (1901–2000).'
+          )}
         />
 
         <MetricCard
@@ -208,38 +233,53 @@ export const TemperaturePage: React.FC = () => {
           accent="ocean"
           loading={berkeley.loading}
           value={
-            latestBerkeley?.value != null ? formatAnomaly(latestBerkeley.value) : 'Donnée indisponible'
+            latestBerkeley?.value != null
+              ? formatAnomaly(latestBerkeley.value)
+              : tr('Donnée indisponible', 'Data unavailable')
           }
           unit={latestBerkeley?.value != null ? '°C' : undefined}
           referenceDate={latestBerkeley?.timestamp}
-          sublabel="Réf. 1951–1980"
+          sublabel={tr('Réf. 1951–1980', 'Base 1951–1980')}
           helpTitle="Berkeley Earth Surface Temperature"
-          helpContent="Reconstruction par krigeage géostatistique sur un réseau étendu de stations terrestres combiné aux températures océaniques."
+          helpContent={tr(
+            'Reconstruction par krigeage géostatistique sur un réseau étendu de stations terrestres combiné aux températures océaniques.',
+            'Reconstruction using geostatistical kriging over an expanded land station network combined with sea-surface temperatures.'
+          )}
         />
 
         <MetricCard
-          label="Concordance inter-instituts"
+          label={tr('Concordance inter-instituts', 'Cross-institute agreement')}
           accent="sage"
           loading={nasa.loading || noaa.loading || berkeley.loading}
           value={
             comparisonStats
               ? `r = ${comparisonStats.nasaVsNoaa.pearsonR.toFixed(3)}`
-              : 'Donnée indisponible'
+              : tr('Donnée indisponible', 'Data unavailable')
           }
           trend={comparisonStats ? `RMSE : ${comparisonStats.rmse} °C` : undefined}
-          sublabel={comparisonStats ? `${comparisonStats.overlapCount} ans communs` : 'NASA ↔ NOAA'}
-          helpTitle="Validation croisée"
-          helpContent="Malgré des méthodes statistiques et corrections distinctes, les trois reconstructions convergent étroitement sur la trajectoire séculaire."
+          sublabel={
+            comparisonStats
+              ? `${comparisonStats.overlapCount} ${tr('ans communs', 'common yrs')}`
+              : 'NASA ↔ NOAA'
+          }
+          helpTitle={tr('Validation croisée', 'Cross-validation')}
+          helpContent={tr(
+            'Malgré des méthodes statistiques et corrections distinctes, les trois reconstructions convergent étroitement sur la trajectoire séculaire.',
+            'Despite distinct statistical methods and adjustments, all three reconstructions converge closely on the long-term warming trajectory.'
+          )}
         />
       </section>
 
       {/* Source & Comparison Switcher */}
       <div className="bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] rounded-2xl p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex items-center gap-2 px-1 text-xs font-medium text-[#526059] dark:text-[#B8C4BD]">
-          <span>Série affichée</span>
+          <span>{tr('Série affichée', 'Displayed series')}</span>
           <HelpTooltip
-            title="Mode d'observation"
-            content="Consultez chaque série individuellement ou superposez les 3 reconstructions annuelles indépendantes."
+            title={tr("Mode d'observation", 'Observation mode')}
+            content={tr(
+              'Consultez chaque série individuellement ou superposez les 3 reconstructions annuelles indépendantes.',
+              'Inspect each series individually or overlay all 3 independent annual reconstructions.'
+            )}
           />
         </div>
         <div className="inline-flex flex-wrap rounded-xl bg-[#F0F3EF] dark:bg-[#171E1B] p-1 border border-[#E7EBE6] dark:border-[#28322D] gap-1 text-xs">
@@ -286,12 +326,23 @@ export const TemperaturePage: React.FC = () => {
       {selectedSource === 'compare-all' && (
         <div className="space-y-6">
           {!comparisonStats ? (
-            <LoadingState label="Synchronisation des trois séries indépendantes..." />
+            <LoadingState
+              label={tr(
+                'Synchronisation des trois séries indépendantes...',
+                'Synchronizing all three independent series...'
+              )}
+            />
           ) : (
             <>
               <ChartCard
-                title="Comparaison des trois reconstructions indépendantes"
-                subtitle="Superposition des anomalies annuelles NASA GISTEMP v4, NOAA GlobalTemp et Berkeley Earth"
+                title={tr(
+                  'Comparaison des trois reconstructions indépendantes',
+                  'Comparison of three independent reconstructions'
+                )}
+                subtitle={tr(
+                  'Superposition des anomalies annuelles NASA GISTEMP v4, NOAA GlobalTemp et Berkeley Earth',
+                  'Overlay of annual anomalies from NASA GISTEMP v4, NOAA GlobalTemp, and Berkeley Earth'
+                )}
                 headerRight={
                   <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-[#78847D] dark:text-[#98A59E]">
                     <span className="inline-flex items-center gap-1.5">
@@ -311,12 +362,19 @@ export const TemperaturePage: React.FC = () => {
                 footer={
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 font-mono text-[11px] tabular-nums">
                     <span>
-                      Recouvrement : <strong className="text-[#26352F] dark:text-[#EDF1EE]">{comparisonStats.overlapCount} ans</strong> · RMSE NASA ↔ Berkeley :{' '}
+                      {tr('Recouvrement :', 'Overlap:')}{' '}
+                      <strong className="text-[#26352F] dark:text-[#EDF1EE]">
+                        {comparisonStats.overlapCount} {tr('ans', 'yrs')}
+                      </strong>{' '}
+                      · RMSE NASA ↔ Berkeley :{' '}
                       <strong className="text-[#26352F] dark:text-[#EDF1EE]">{comparisonStats.rmse} °C</strong>
                     </span>
                     <span className="inline-flex items-center gap-1.5 text-[#365C4A] dark:text-[#8CAE96] font-sans font-medium">
                       <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      Trois protocoles de spatialisation indépendants
+                      {tr(
+                        'Trois protocoles de spatialisation indépendants',
+                        'Three independent spatialization protocols'
+                      )}
                     </span>
                   </div>
                 }
@@ -356,7 +414,9 @@ export const TemperaturePage: React.FC = () => {
                           marginBottom: '4px',
                         }}
                         formatter={(val: any, name?: any) => [
-                          val != null ? `${Number(val) > 0 ? '+' : ''}${Number(val).toFixed(2)} °C` : 'Indisponible',
+                          val != null
+                            ? `${Number(val) > 0 ? '+' : ''}${Number(val).toFixed(2)} °C`
+                            : tr('Indisponible', 'Unavailable'),
                           String(name ?? ''),
                         ]}
                       />
@@ -405,46 +465,46 @@ export const TemperaturePage: React.FC = () => {
               {/* Statistical Cross-Validation Matrix */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <MetricCard
-                  label="Corrélation NASA ↔ NOAA"
+                  label={tr('Corrélation NASA ↔ NOAA', 'NASA ↔ NOAA correlation')}
                   accent="terracotta"
                   value={`r = ${comparisonStats.nasaVsNoaa.pearsonR.toFixed(4)}`}
                   trend={`R² = ${comparisonStats.nasaVsNoaa.rSquared.toFixed(3)}`}
-                  sublabel="Accord statistique sur la série commune"
+                  sublabel={tr('Accord statistique sur la série commune', 'Statistical agreement on common period')}
                 />
                 <MetricCard
-                  label="Corrélation NASA ↔ Berkeley"
+                  label={tr('Corrélation NASA ↔ Berkeley', 'NASA ↔ Berkeley correlation')}
                   accent="ocean"
                   value={`r = ${comparisonStats.nasaVsBerkeley.pearsonR.toFixed(4)}`}
                   trend={`R² = ${comparisonStats.nasaVsBerkeley.rSquared.toFixed(3)}`}
-                  sublabel="Krigeage géostatistique vs interpolation"
+                  sublabel={tr('Krigeage géostatistique vs interpolation', 'Geostatistical kriging vs interpolation')}
                 />
                 <div className="bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] rounded-2xl p-5 space-y-2.5">
                   <div className="text-xs font-medium text-[#78847D] dark:text-[#98A59E]">
-                    Tendances séculaires (OLS)
+                    {tr('Tendances séculaires (OLS)', 'Long-term trends (OLS)')}
                   </div>
                   <div className="space-y-1.5 font-mono text-xs tabular-nums">
                     <div className="flex justify-between">
                       <span className="text-[#526059] dark:text-[#B8C4BD]">NASA GISS</span>
                       <strong style={{ color: tempColor }}>
                         {comparisonStats.trendNasa
-                          ? `+${(comparisonStats.trendNasa.slope * 10).toFixed(3)} °C/déc.`
-                          : 'Indisponible'}
+                          ? `+${(comparisonStats.trendNasa.slope * 10).toFixed(3)} ${tr('°C/déc.', '°C/dec.')}`
+                          : tr('Indisponible', 'Unavailable')}
                       </strong>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-[#526059] dark:text-[#B8C4BD]">NOAA NCEI</span>
                       <strong style={{ color: noaaColor }}>
                         {comparisonStats.trendNoaa
-                          ? `+${(comparisonStats.trendNoaa.slope * 10).toFixed(3)} °C/déc.`
-                          : 'Indisponible'}
+                          ? `+${(comparisonStats.trendNoaa.slope * 10).toFixed(3)} ${tr('°C/déc.', '°C/dec.')}`
+                          : tr('Indisponible', 'Unavailable')}
                       </strong>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-[#526059] dark:text-[#B8C4BD]">Berkeley Earth</span>
                       <strong style={{ color: berkeleyColor }}>
                         {comparisonStats.trendBerkeley
-                          ? `+${(comparisonStats.trendBerkeley.slope * 10).toFixed(3)} °C/déc.`
-                          : 'Indisponible'}
+                          ? `+${(comparisonStats.trendBerkeley.slope * 10).toFixed(3)} ${tr('°C/déc.', '°C/dec.')}`
+                          : tr('Indisponible', 'Unavailable')}
                       </strong>
                     </div>
                   </div>
@@ -458,17 +518,39 @@ export const TemperaturePage: React.FC = () => {
       {/* Progressive Disclosure: Methodological Note & Provenance */}
       <ContextualBanner
         screenId="temperature"
-        title="Reconstructions globales de surface (Terre-Océan)"
-        summary="Suivi de l'anomalie de température moyenne à la surface du globe depuis 1880, calculée indépendamment par la NASA, la NOAA et Berkeley Earth."
+        title={tr(
+          'Reconstructions globales de surface (Terre-Océan)',
+          'Global surface reconstructions (Land–Ocean)'
+        )}
+        howItWorks={tr(
+          'Choisissez une reconstruction individuelle (NASA, NOAA ou Berkeley Earth) ou activez « Comparer les 3 instituts » pour vérifier leur convergence et les coefficients de corrélation r et RMSE.',
+          'Select an individual reconstruction (NASA, NOAA, or Berkeley Earth) or enable "Compare all 3 institutes" to inspect their convergence, Pearson r, and RMSE.'
+        )}
+        summary={tr(
+          "Suivi de l'anomalie de température moyenne à la surface du globe depuis 1880, calculée indépendamment par la NASA, la NOAA et Berkeley Earth.",
+          'Tracking global mean surface temperature anomaly since 1880, independently computed by NASA, NOAA, and Berkeley Earth.'
+        )}
         sourceOrg="NASA GISS GISTEMP v4, NOAA NCEI GlobalTemp & Berkeley Earth"
-        methodologyNote="Combinaison des stations météorologiques terrestres (GHCN v4) et des mesures de température de surface de la mer par bouées et navires (ERSST v5)."
-        keyTakeaway="Les 3 instituts indépendants utilisent des méthodes de spatialisation distinctes mais aboutissent à un accord statistique élevé (r > 0,98) sur le réchauffement planétaire."
+        methodologyNote={tr(
+          'Combinaison des stations météorologiques terrestres (GHCN v4) et des mesures de température de surface de la mer par bouées et navires (ERSST v5).',
+          'Combines land weather stations (GHCN v4) and sea-surface temperature measurements from buoys and ships (ERSST v5).'
+        )}
+        keyTakeaway={tr(
+          'Les 3 instituts indépendants utilisent des méthodes de spatialisation distinctes mais aboutissent à un accord statistique élevé (r > 0,98) sur le réchauffement planétaire.',
+          'The 3 independent institutes use distinct spatialization methods yet reach a very high statistical agreement (r > 0.98) on planetary warming.'
+        )}
         defaultOpen={false}
       />
 
       <CollapsiblePanel
-        title="Pourquoi raisonner en anomalie thermique et état détaillé de la série"
-        subtitle="Notion de climatologie de référence, portée spatiale et provenance active"
+        title={tr(
+          'Pourquoi raisonner en anomalie thermique et état détaillé de la série',
+          'Why use thermal anomalies & detailed series status'
+        )}
+        subtitle={tr(
+          'Notion de climatologie de référence, portée spatiale et provenance active',
+          'Reference climatology, spatial reach, and active provenance'
+        )}
         icon={<Info className="w-4 h-4" />}
         defaultOpen={false}
       >
@@ -476,35 +558,40 @@ export const TemperaturePage: React.FC = () => {
           <div className="lg:col-span-2 space-y-2 text-xs sm:text-sm text-[#526059] dark:text-[#B8C4BD] leading-relaxed">
             <p>
               <strong className="text-[#26352F] dark:text-[#EDF1EE] font-medium">
-                Anomalie vs température absolue :
+                {tr('Anomalie vs température absolue :', 'Anomaly vs absolute temperature:')}
               </strong>{' '}
-              La température absolue moyenne varie fortement selon l’altitude ou le relief (-50 °C aux pôles, +40 °C aux tropiques). À l’inverse, les{' '}
-              <em>anomalies</em> (écarts par rapport à la moyenne locale d’une période de référence fixe comme 1951–1980) restent cohérentes sur des rayons de plus de 1 200 km, offrant une estimation mondiale robuste même avec des stations espacées.
+              {tr(
+                'La température absolue moyenne varie fortement selon l’altitude ou le relief (-50 °C aux pôles, +40 °C aux tropiques). À l’inverse, les anomalies (écarts par rapport à la moyenne locale d’une période de référence fixe comme 1951–1980) restent cohérentes sur des rayons de plus de 1 200 km, offrant une estimation mondiale robuste même avec des stations espacées.',
+                'Mean absolute temperature varies strongly with elevation and geography (-50 °C at the poles, +40 °C in the tropics). By contrast, anomalies (departures from the local mean over a fixed baseline such as 1951–1980) remain coherent over distances exceeding 1,200 km, yielding a robust global estimate even with sparse stations.'
+              )}
             </p>
             <p>
-              Bien que la NASA, la NOAA et Berkeley Earth appliquent des protocoles distincts de correction des îlots de chaleur urbains et d’interpolation des régions polaires, leurs reconstructions convergent sur l’amplitude et le rythme du réchauffement séculaire.
+              {tr(
+                'Bien que la NASA, la NOAA et Berkeley Earth appliquent des protocoles distincts de correction des îlots de chaleur urbains et d’interpolation des régions polaires, leurs reconstructions convergent sur l’amplitude et le rythme du réchauffement séculaire.',
+                'Although NASA, NOAA, and Berkeley Earth apply distinct adjustments for urban heat islands and polar interpolation, their reconstructions converge on both the magnitude and pace of secular warming.'
+              )}
             </p>
           </div>
 
           <div className="bg-[#F7F8F5] dark:bg-[#171E1B] border border-[#E7EBE6] dark:border-[#28322D] rounded-xl p-4 space-y-2 font-mono text-xs tabular-nums">
             <div className="flex justify-between gap-2">
-              <span className="text-[#78847D] dark:text-[#98A59E]">Provenance</span>
+              <span className="text-[#78847D] dark:text-[#98A59E]">{tr('Provenance', 'Provenance')}</span>
               <span className="text-[#26352F] dark:text-[#EDF1EE] font-medium">{provenanceLabel}</span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-[#78847D] dark:text-[#98A59E]">Période</span>
+              <span className="text-[#78847D] dark:text-[#98A59E]">{tr('Période', 'Period')}</span>
               <span className="text-[#26352F] dark:text-[#EDF1EE]">
                 {temp.dataset?.metadata.startDate || '1880'} → {temp.dataset?.metadata.endDate || '—'}
               </span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-[#78847D] dark:text-[#98A59E]">Dernière obs.</span>
+              <span className="text-[#78847D] dark:text-[#98A59E]">{tr('Dernière obs.', 'Latest obs.')}</span>
               <span className="text-[#365C4A] dark:text-[#8CAE96] font-semibold">
                 {latestTemp?.timestamp || temp.dataset?.metadata.lastObservationDate || '—'}
               </span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-[#78847D] dark:text-[#98A59E]">Actualisation</span>
+              <span className="text-[#78847D] dark:text-[#98A59E]">{tr('Actualisation', 'Updated')}</span>
               <span className="text-[#26352F] dark:text-[#EDF1EE]">{lastFetchText}</span>
             </div>
           </div>

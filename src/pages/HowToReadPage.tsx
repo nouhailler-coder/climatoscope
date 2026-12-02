@@ -1,6 +1,8 @@
 import React from 'react';
 import { ContextualBanner } from '../components/common/ContextualBanner';
+import { HelpTooltip } from '../components/common/HelpTooltip';
 import { PageHeader } from '../components/ui';
+import { useLanguage } from '../context/LanguageContext';
 
 interface Chapter {
   number: number;
@@ -16,7 +18,7 @@ interface Chapter {
   cards?: Array<{ title: string; text: string }>;
 }
 
-const CHAPTERS: Chapter[] = [
+const CHAPTERS_FR: Chapter[] = [
   {
     number: 1,
     title: 'Météorologie vs Climatologie : une question d’échelle temporelle',
@@ -130,19 +132,163 @@ const CHAPTERS: Chapter[] = [
   },
 ];
 
+const CHAPTERS_EN: Chapter[] = [
+  {
+    number: 1,
+    title: 'Weather vs. Climate: A Matter of Timescale',
+    lead: 'Weather describes the instantaneous state of the atmosphere at a specific place and time (this afternoon’s temperature, a rain shower, a wind gust). Because the atmosphere is a chaotic fluid system, deterministic predictability is limited to about 10 to 14 days.',
+    callout: {
+      text: 'Climate, according to the World Meteorological Organization (WMO), is the statistical distribution (mean, standard deviation, extremes) of weather variables over a minimum 30-year period. A local cold snap lasting a few days does not contradict a 30-year warming trend, just as a single hot summer does not define a climate.',
+    },
+  },
+  {
+    number: 2,
+    title: 'Why Anomalies Instead of Absolute Temperatures?',
+    lead: 'An anomaly is the departure of an observed value from a fixed reference baseline average (1951–1980 for NASA GISTEMP, 1901–2000 for NOAA GlobalTemp).',
+    callout: {
+      title: 'Calculation example',
+      text: 'If a station’s historical July average is 22.0 °C and 23.2 °C is recorded, the anomaly is +1.2 °C. Absolute temperatures vary strongly over a few kilometers with elevation or topography, whereas anomalies remain coherent across more than 1,200 km.',
+    },
+  },
+  {
+    number: 3,
+    title: 'Moving Average: Filtering Short-Term Natural Variability',
+    lead: 'Earth’s climate exhibits internal natural variability (El Niño / La Niña ocean oscillations, 11-year solar cycles, transient volcanic eruptions).',
+    body: 'A centered moving average (over 12 months, 5 years, or 10 years) smooths year-to-year fluctuations to reveal the underlying long-term trend without altering the raw observations.',
+  },
+  {
+    number: 4,
+    title: 'Core Rule: Correlation ≠ Causation',
+    lead: 'Two curves evolving in parallel do not by themselves prove that one causes the other. A correlation may be coincidental or driven by a shared third factor.',
+    callout: {
+      title: 'Three necessary conditions to establish physical causation',
+      text: '1) A laboratory-measured physical mechanism (infrared spectroscopic absorption properties); 2) Energy conservation accounting (radiative forcing in W/m²); 3) Temporal consistency respecting thermal inertia constants.',
+      tone: 'ochre',
+    },
+  },
+  {
+    number: 5,
+    title: 'Radiative Forcing: The Common Unit of Energy',
+    lead: 'In climate physics, radiative forcing (ΔF, in Watts per square meter, W/m²) quantifies the net perturbation imposed on Earth’s energy balance at the top of the troposphere.',
+    bullets: [
+      'Positive forcing (e.g., added greenhouse gases) traps extra energy within the Earth system.',
+      'Negative forcing (e.g., reflective sulfate aerosols or major volcanic eruptions) scatters incoming sunlight back to space.',
+      'Total Solar Irradiance (TSI) varies by roughly ±0.5 W/m² over an 11-year cycle, corresponding to a net global mean surface forcing of about ±0.09 W/m².',
+    ],
+  },
+  {
+    number: 6,
+    title: 'Direct Instrumental Measurements vs. Reconstructions & Proxies',
+    lead: 'It is essential to distinguish the metrological nature of observations depending on the era studied:',
+    cards: [
+      {
+        title: 'Direct measurements (in situ & satellite)',
+        text: 'Calibrated modern instruments: Mauna Loa infrared analyzers, standardized thermometers, Argo ocean floats, and TIM/CERES spaceborne radiometers.',
+      },
+      {
+        title: 'Reconstructions & proxies',
+        text: 'Indirect records for earlier periods (Law Dome / EPICA ice cores, tree rings, sediments, historical sunspot counts) carrying wider statistical uncertainty.',
+      },
+    ],
+  },
+  {
+    number: 7,
+    title: 'Volcanism, VEI Index & Stratospheric Aerosols (SAOD)',
+    lead: 'A volcano’s climate impact does not depend on ash or lava volume—heavy dust settles within days—but on the mass of sulfur dioxide (SO₂) injected into the stratosphere (> 15 km).',
+    cards: [
+      {
+        title: 'Mechanism & decay (1–3 years)',
+        text: 'SO₂ oxidizes into sulfuric acid (H₂SO₄) droplets that reflect sunlight (up to −3.3 W/m² for Mount Pinatubo in 1991) before settling out over 1 to 3 years.',
+      },
+      {
+        title: 'The Hunga Tonga case (2022)',
+        text: 'An unusual submarine eruption injecting ~150 Mt of water vapor (a greenhouse gas) but very little sulfur (0.4 Mt), causing a slight temporary positive forcing.',
+      },
+    ],
+  },
+  {
+    number: 8,
+    title: 'Greenhouse Gases Beyond CO₂: CH₄, N₂O & AGGI Index',
+    lead: 'While CO₂ accounts for roughly two-thirds of direct anthropogenic radiative forcing, other trace gases play a major role with very different atmospheric lifetimes:',
+    cards: [
+      {
+        title: 'Methane (CH₄) & Nitrous Oxide (N₂O)',
+        text: 'CH₄ has a short lifetime (~11.8 years) but high GWP (84× over 20 years, 28× over 100 years). N₂O persists for ~114 years with a 100-year GWP of 273.',
+      },
+      {
+        title: 'NOAA AGGI Index',
+        text: 'The Annual Greenhouse Gas Index tracks cumulative direct forcing since 1990 (baseline 1.000), now exceeding 1.50 (+50% additional trapped heat relative to 1990).',
+      },
+    ],
+  },
+  {
+    number: 9,
+    title: 'Cryosphere, Sea Ice & Ice–Albedo Feedback',
+    lead: 'Snow-covered sea ice acts as a planetary mirror, reflecting 70% to 85% of incoming solar radiation (α ≈ 0.70–0.85).',
+    callout: {
+      text: 'When ice melts, it exposes dark open ocean with an albedo near ~0.06 (94% absorption). This absorbed solar surplus warms the ocean and accelerates further melting—a major amplifying positive feedback.',
+    },
+  },
+  {
+    number: 10,
+    title: 'ERA5 Reanalyses & Polar Amplification',
+    lead: 'Warming is not uniform across latitudes: the Arctic basin (90°N–64°N) is warming 3 to 4 times faster than the global average.',
+    body: 'Alongside ice–albedo feedback, polar temperature inversions limit vertical mixing (lapse-rate feedback), trapping heat near the surface while poleward moisture transport amplifies high-latitude warming.',
+  },
+  {
+    number: 11,
+    title: 'Tropospheric Aerosols, Twomey Effect & the Clean Air Paradox',
+    lead: 'Low-altitude anthropogenic aerosols (notably sulfates) exert a cooling forcing (~−1.1 W/m²) by scattering sunlight and making clouds brighter and more reflective.',
+    callout: {
+      title: 'A transient shield (5 to 10 days)',
+      text: 'Washed out by rain within roughly a week, these aerosols must be continuously emitted to maintain their sunshade effect. As air quality improves (e.g., IMO 2020 shipping rule), this masking cooling rapidly dissipates.',
+    },
+  },
+];
+
 export const HowToReadPage: React.FC = () => {
+  const { language, tr } = useLanguage();
+  const chapters = language === 'en' ? CHAPTERS_EN : CHAPTERS_FR;
+
   return (
     <div className="space-y-8 max-w-3xl mx-auto">
       <PageHeader
-        category="Outils & Données"
-        title="Comment lire les données climatiques ?"
-        description="Repères méthodologiques, échelles temporelles et principes physiques essentiels pour interpréter rigoureusement les séries de l’observatoire."
-        helpTitle="Épistémologie des mesures"
-        helpContent="Distinction météo/climat, notion d'anomalie, filtrage statistique, forçage radiatif et garde-fous contre les confusions entre corrélation et causalité."
+        category={tr('Outils & Données', 'Tools & Data')}
+        title={tr(
+          'Comment lire les données climatiques ?',
+          'How to Read Climate Data'
+        )}
+        description={tr(
+          'Repères méthodologiques, échelles temporelles et principes physiques essentiels pour interpréter rigoureusement les séries de l’observatoire.',
+          'Methodological guidelines, timescales, and fundamental physical principles for rigorously interpreting observatory datasets.'
+        )}
+        helpTitle={tr('Épistémologie des mesures', 'Epistemology of measurements')}
+        helpContent={tr(
+          "Distinction météo/climat, notion d'anomalie, filtrage statistique, forçage radiatif et garde-fous contre les confusions entre corrélation et causalité.",
+          'Weather vs. climate distinction, temperature anomalies, statistical smoothing, radiative forcing, and safeguards against confusing correlation with causation.'
+        )}
       />
 
+      <div className="flex items-center justify-between px-1">
+        <span className="text-xs font-medium text-[#78847D] dark:text-[#98A59E] inline-flex items-center gap-1.5">
+          <span>
+            {tr(
+              `${chapters.length} repères méthodologiques`,
+              `${chapters.length} methodological chapters`
+            )}
+          </span>
+          <HelpTooltip
+            title={tr('Comment parcourir ce guide ?', 'How to use this guide')}
+            content={tr(
+              'Chaque fiche résume une notion clé (anomalie, moyenne mobile, forçage radiatif, albédo, corrélation ≠ causalité) appliquée directement aux graphiques de ClimatOSCOPE.',
+              'Each chapter summarizes a core scientific concept (anomalies, moving averages, radiative forcing, albedo, correlation ≠ causation) applied directly across ClimatOSCOPE charts.'
+            )}
+          />
+        </span>
+      </div>
+
       <div className="space-y-5">
-        {CHAPTERS.map((chapter) => (
+        {chapters.map((chapter) => (
           <article
             key={chapter.number}
             className="bg-[#FFFFFF] dark:bg-[#1D2522] border border-[#E7EBE6] dark:border-[#2B3530] rounded-2xl p-5 sm:p-6 space-y-3.5"
@@ -214,11 +360,30 @@ export const HowToReadPage: React.FC = () => {
 
       <ContextualBanner
         screenId="how_to_read"
-        title="Repères épistémologiques & principes physiques"
-        summary="Une observation climatique s'interprète sur au moins 30 ans, en anomalie par rapport à une climatologie fixe, avec mécanisme radiatif établi."
-        sourceOrg="Organisation Météorologique Mondiale (OMM) & GIEC (AR6 WG1)"
-        methodologyNote="Conservation de l'énergie, spectroscopie d'absorption infrarouge et lissage par moyennes mobiles."
-        keyTakeaway="Une corrélation statistique (même élevée) ne suffit jamais à établir une causalité sans mécanisme physique démontré."
+        title={tr(
+          'Repères épistémologiques & principes physiques',
+          'Epistemological Guidelines & Physical Principles'
+        )}
+        summary={tr(
+          "Une observation climatique s'interprète sur au moins 30 ans, en anomalie par rapport à une climatologie fixe, avec mécanisme radiatif établi.",
+          'Climate observations are interpreted over at least 30 years, as anomalies relative to a fixed baseline climatology, grounded in established radiative physics.'
+        )}
+        sourceOrg={tr(
+          'Organisation Météorologique Mondiale (OMM) & GIEC (AR6 WG1)',
+          'World Meteorological Organization (WMO) & IPCC (AR6 WG1)'
+        )}
+        methodologyNote={tr(
+          "Conservation de l'énergie, spectroscopie d'absorption infrarouge et lissage par moyennes mobiles.",
+          'Energy conservation, infrared absorption spectroscopy, and moving-average filtering.'
+        )}
+        keyTakeaway={tr(
+          'Une corrélation statistique (même élevée) ne suffit jamais à établir une causalité sans mécanisme physique démontré.',
+          'Statistical correlation—no matter how high—never suffices to prove causation without an established physical mechanism.'
+        )}
+        howItWorks={tr(
+          'Parcourez les 11 fiches méthodologiques numérotées ci-dessus pour maîtriser les unités (W/m², ppm, ZJ), la lecture des tendances lissées et les garde-fous statistiques.',
+          'Browse the 11 numbered methodological chapters above to understand physical units (W/m², ppm, ZJ), smoothed trendlines, and statistical safeguards.'
+        )}
         defaultOpen={false}
       />
     </div>

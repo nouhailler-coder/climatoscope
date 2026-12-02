@@ -16,6 +16,7 @@ import { Download, ExternalLink, Info, RotateCcw, SlidersHorizontal, Zap } from 
 import { QualityBadge } from '../components/common/QualityBadge';
 import { StatusBadge } from '../components/common/StatusBadge';
 import { ContextualBanner } from '../components/common/ContextualBanner';
+import { HelpTooltip } from '../components/common/HelpTooltip';
 import {
   PageHeader,
   MetricCard,
@@ -28,12 +29,29 @@ import { getSeasonalCycleMonths, SeasonalCycleMonth } from '../data/baseline/sea
 import { calculateSeaIceTrend, SeaIceTrendResult } from '../analysis/math';
 import { exportToCsv, exportToJson } from '../utils/export';
 import { useTheme } from '../context/ThemeContext';
+import { useLanguage } from '../context/LanguageContext';
 import { getChartPalette, getDomainColor } from '../styles/themeTokens';
 
 type IceViewMode = 'arctic-september' | 'antarctic-february' | 'both-poles' | 'seasonal-cycle';
 
+const MONTH_NAME_EN: Record<string, string> = {
+  Jan: 'Jan',
+  'Fév': 'Feb',
+  Mar: 'Mar',
+  Avr: 'Apr',
+  Mai: 'May',
+  Juin: 'Jun',
+  Juil: 'Jul',
+  'Août': 'Aug',
+  Sep: 'Sep',
+  Oct: 'Oct',
+  Nov: 'Nov',
+  'Déc': 'Dec',
+};
+
 export const SeaIcePage: React.FC = () => {
   const { theme } = useTheme();
+  const { language, tr } = useLanguage();
   const palette = getChartPalette(theme);
   const arcticColor = getDomainColor('ice', theme);
   const antarcticColor = getDomainColor('ocean', theme);
@@ -105,8 +123,13 @@ export const SeaIcePage: React.FC = () => {
   }, [arcticSept.dataset?.data, antarcticFeb.dataset?.data, referenceBaselines]);
 
   const seasonalCycleData: SeasonalCycleMonth[] = useMemo(() => {
-    return getSeasonalCycleMonths();
-  }, [seasonalCycle.dataset]);
+    const months = getSeasonalCycleMonths();
+    if (language === 'fr') return months;
+    return months.map((m) => ({
+      ...m,
+      monthName: MONTH_NAME_EN[m.monthName] ?? m.monthName,
+    }));
+  }, [seasonalCycle.dataset, language]);
 
   const latestArctic = useMemo(() => {
     for (let i = combinedAnnualData.length - 1; i >= 0; i--) {
@@ -203,21 +226,39 @@ export const SeaIcePage: React.FC = () => {
 
   const chartTitle =
     viewMode === 'arctic-september'
-      ? `Banquise arctique en septembre (1979–${latestArctic?.year || maxYear})`
+      ? tr(
+          `Banquise arctique en septembre (1979–${latestArctic?.year || maxYear})`,
+          `September Arctic sea ice extent (1979–${latestArctic?.year || maxYear})`
+        )
       : viewMode === 'antarctic-february'
-      ? `Banquise antarctique en février (1979–${latestAntarctic?.year || maxYear})`
+      ? tr(
+          `Banquise antarctique en février (1979–${latestAntarctic?.year || maxYear})`,
+          `February Antarctic sea ice extent (1979–${latestAntarctic?.year || maxYear})`
+        )
       : viewMode === 'both-poles'
-      ? `Comparaison Arctique vs Antarctique (1979–${maxYear})`
-      : 'Cycle saisonnier mensuel : référence 1981–2010 vs période récente';
+      ? tr(
+          `Comparaison Arctique vs Antarctique (1979–${maxYear})`,
+          `Arctic vs. Antarctic comparison (1979–${maxYear})`
+        )
+      : tr(
+          'Cycle saisonnier mensuel : référence 1981–2010 vs période récente',
+          'Monthly seasonal cycle: 1981–2010 baseline vs. recent period'
+        );
 
   return (
     <div className="space-y-8">
       <PageHeader
-        category="Océans & Cryosphère"
-        title="Cryosphère & Banquise polaire"
-        description="Observation satellitaire par radiométrie micro-ondes de l’étendue des glaces de mer en Arctique et en Antarctique depuis 1979 (NSIDC)."
-        helpTitle="Seuil d'étendue NSIDC"
-        helpContent="Surface océanique couverte à au moins 15 % de glace de mer mesurée par radiométrie passive micro-ondes."
+        category={tr('Océans & Cryosphère', 'Oceans & Cryosphere')}
+        title={tr('Cryosphère & Banquise polaire', 'Cryosphere & Polar Sea Ice')}
+        description={tr(
+          'Observation satellitaire par radiométrie micro-ondes de l’étendue des glaces de mer en Arctique et en Antarctique depuis 1979 (NSIDC).',
+          'Satellite passive microwave radiometry observations of Arctic and Antarctic sea ice extent since 1979 (NSIDC).'
+        )}
+        helpTitle={tr("Seuil d'étendue NSIDC", 'NSIDC extent threshold')}
+        helpContent={tr(
+          'Surface océanique couverte à au moins 15 % de glace de mer mesurée par radiométrie passive micro-ondes.',
+          'Ocean surface area covered by at least 15% sea ice concentration measured via passive microwave radiometry.'
+        )}
         actions={
           <>
             <StatusBadge
@@ -250,10 +291,14 @@ export const SeaIcePage: React.FC = () => {
 
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <MetricCard
-          label="Arctique (Septembre)"
+          label={tr('Arctique (Septembre)', 'Arctic (September)')}
           accent="glacier"
           loading={arcticSept.loading}
-          value={latestArctic?.arctic != null ? latestArctic.arctic.toFixed(2) : 'Donnée indisponible'}
+          value={
+            latestArctic?.arctic != null
+              ? latestArctic.arctic.toFixed(2)
+              : tr('Donnée indisponible', 'Unavailable')
+          }
           unit={latestArctic?.arctic != null ? 'M km²' : undefined}
           referenceDate={latestArctic?.year ? String(latestArctic.year) : undefined}
           trend={
@@ -261,35 +306,42 @@ export const SeaIcePage: React.FC = () => {
               ? `${latestArctic.arcticAnomaly > 0 ? '+' : ''}${latestArctic.arcticAnomaly} M km² vs 1981–2010`
               : undefined
           }
-          sublabel={`Record bas : ${records.arcticMin.extent} M km² (${records.arcticMin.year})`}
+          sublabel={tr(
+            `Record bas : ${records.arcticMin.extent} M km² (${records.arcticMin.year})`,
+            `Record low: ${records.arcticMin.extent} M km² (${records.arcticMin.year})`
+          )}
         />
 
         <MetricCard
-          label="Tendance arctique"
+          label={tr('Tendance arctique', 'Arctic trend')}
           accent="terracotta"
           loading={arcticSept.loading}
           value={
             arcticTrend
               ? `${arcticTrend.decadalRatePercent > 0 ? '+' : ''}${arcticTrend.decadalRatePercent}`
-              : 'Donnée indisponible'
+              : tr('Donnée indisponible', 'Unavailable')
           }
-          unit={arcticTrend ? '% / déc.' : undefined}
+          unit={arcticTrend ? tr('% / déc.', '% / dec.') : undefined}
           trend={
             arcticTrend
-              ? `${arcticTrend.annualLossKm2.toLocaleString('fr-FR')} km²/an`
+              ? `${arcticTrend.annualLossKm2.toLocaleString(language === 'en' ? 'en-US' : 'fr-FR')} ${tr('km²/an', 'km²/yr')}`
               : undefined
           }
-          sublabel={arcticTrend ? `OLS · R² = ${arcticTrend.rSquared}` : 'Régression linéaire'}
+          sublabel={
+            arcticTrend
+              ? `OLS · R² = ${arcticTrend.rSquared}`
+              : tr('Régression linéaire', 'Linear regression')
+          }
         />
 
         <MetricCard
-          label="Antarctique (Février)"
+          label={tr('Antarctique (Février)', 'Antarctic (February)')}
           accent="ocean"
           loading={antarcticFeb.loading}
           value={
             latestAntarctic?.antarctic != null
               ? latestAntarctic.antarctic.toFixed(2)
-              : 'Donnée indisponible'
+              : tr('Donnée indisponible', 'Unavailable')
           }
           unit={latestAntarctic?.antarctic != null ? 'M km²' : undefined}
           referenceDate={latestAntarctic?.year ? String(latestAntarctic.year) : undefined}
@@ -298,51 +350,67 @@ export const SeaIcePage: React.FC = () => {
               ? `${latestAntarctic.antarcticAnomaly > 0 ? '+' : ''}${latestAntarctic.antarcticAnomaly} M km² vs 1981–2010`
               : undefined
           }
-          sublabel={`Record bas : ${records.antarcticMin.extent} M km² (${records.antarcticMin.year})`}
+          sublabel={tr(
+            `Record bas : ${records.antarcticMin.extent} M km² (${records.antarcticMin.year})`,
+            `Record low: ${records.antarcticMin.extent} M km² (${records.antarcticMin.year})`
+          )}
         />
 
         <MetricCard
-          label="Contraste d’albédo"
+          label={tr('Contraste d’albédo', 'Albedo contrast')}
           accent="ochre"
           value={`${iceAlbedo.toFixed(2)} vs ${waterAlbedo.toFixed(2)}`}
-          trend={`+${Math.round(albedoCalculations.deltaAbsorptionCoeff * 100)} % d’absorption`}
-          sublabel="Glace enneigée vs eau libre"
+          trend={`+${Math.round(albedoCalculations.deltaAbsorptionCoeff * 100)} % ${tr('d’absorption', 'absorption')}`}
+          sublabel={tr('Glace enneigée vs eau libre', 'Snow-covered ice vs. open water')}
         />
       </section>
 
       <ChartCard
         title={chartTitle}
-        subtitle="NSIDC Sea Ice Index v3 · Radiométrie micro-ondes passive SMMR / SSMIS"
+        subtitle={tr(
+          'NSIDC Sea Ice Index v3 · Radiométrie micro-ondes passive SMMR / SSMIS',
+          'NSIDC Sea Ice Index v3 · SMMR / SSMIS passive microwave radiometry'
+        )}
         controls={
-          <div className="inline-flex flex-wrap rounded-xl bg-[#FFFFFF] dark:bg-[#1D2522] p-1 border border-[#E7EBE6] dark:border-[#2B3530] gap-1 text-xs">
-            {[
-              { id: 'arctic-september' as IceViewMode, label: 'Arctique (Septembre)' },
-              { id: 'antarctic-february' as IceViewMode, label: 'Antarctique (Février)' },
-              { id: 'both-poles' as IceViewMode, label: 'Deux pôles' },
-              { id: 'seasonal-cycle' as IceViewMode, label: 'Cycle saisonnier' },
-            ].map((mode) => {
-              const active = viewMode === mode.id;
-              return (
-                <button
-                  key={mode.id}
-                  type="button"
-                  onClick={() => setViewMode(mode.id)}
-                  className={`px-3 py-1.5 rounded-lg transition-colors font-medium cursor-pointer ${
-                    active
-                      ? 'bg-[#365C4A] dark:bg-[#6FA186] text-white dark:text-[#111614]'
-                      : 'text-[#526059] dark:text-[#98A59E] hover:text-[#26352F] dark:hover:text-[#EDF1EE]'
-                  }`}
-                >
-                  {mode.label}
-                </button>
-              );
-            })}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex flex-wrap rounded-xl bg-[#FFFFFF] dark:bg-[#1D2522] p-1 border border-[#E7EBE6] dark:border-[#2B3530] gap-1 text-xs">
+              {[
+                { id: 'arctic-september' as IceViewMode, label: tr('Arctique (Septembre)', 'Arctic (September)') },
+                { id: 'antarctic-february' as IceViewMode, label: tr('Antarctique (Février)', 'Antarctic (February)') },
+                { id: 'both-poles' as IceViewMode, label: tr('Deux pôles', 'Both poles') },
+                { id: 'seasonal-cycle' as IceViewMode, label: tr('Cycle saisonnier', 'Seasonal cycle') },
+              ].map((mode) => {
+                const active = viewMode === mode.id;
+                return (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() => setViewMode(mode.id)}
+                    className={`px-3 py-1.5 rounded-lg transition-colors font-medium cursor-pointer ${
+                      active
+                        ? 'bg-[#365C4A] dark:bg-[#6FA186] text-white dark:text-[#111614]'
+                        : 'text-[#526059] dark:text-[#98A59E] hover:text-[#26352F] dark:hover:text-[#EDF1EE]'
+                    }`}
+                  >
+                    {mode.label}
+                  </button>
+                );
+              })}
+            </div>
+            <HelpTooltip
+              title={tr('Modes de vue polaire', 'Polar view modes')}
+              content={tr(
+                'Inspectez le minimum estival arctique (septembre), le minimum antarctique (février), la comparaison des deux pôles ou le cycle saisonnier mensuel.',
+                'Inspect Arctic summer minimum (September), Antarctic minimum (February), both poles together, or the monthly seasonal cycle.'
+              )}
+            />
           </div>
         }
         footer={
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
             <span className="font-mono text-[11px] tabular-nums">
-              Réf. 1981–2010 : Arctique {referenceBaselines.arctic} M km² · Antarctique{' '}
+              {tr('Réf. 1981–2010 :', '1981–2010 Ref.:')} {tr('Arctique', 'Arctic')}{' '}
+              {referenceBaselines.arctic} M km² · {tr('Antarctique', 'Antarctic')}{' '}
               {referenceBaselines.antarctic} M km²
             </span>
             <a
@@ -389,10 +457,10 @@ export const SeaIcePage: React.FC = () => {
                   wrapperStyle={{ fontSize: '12px' }}
                   formatter={(v) => <span className="text-[#526059] dark:text-[#B8C4BD]">{v}</span>}
                 />
-                <Bar dataKey="arcticBaseline" name="Arctique (1981–2010)" fill={arcticBaselineColor} radius={[4, 4, 0, 0]} />
-                <Bar dataKey="arcticRecent" name="Arctique (2011–2025)" fill={arcticColor} radius={[4, 4, 0, 0]} />
-                <Bar dataKey="antarcticBaseline" name="Antarctique (1981–2010)" fill={antarcticBaselineColor} radius={[4, 4, 0, 0]} />
-                <Bar dataKey="antarcticRecent" name="Antarctique (2011–2025)" fill={antarcticColor} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="arcticBaseline" name={tr('Arctique (1981–2010)', 'Arctic (1981–2010)')} fill={arcticBaselineColor} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="arcticRecent" name={tr('Arctique (2011–2025)', 'Arctic (2011–2025)')} fill={arcticColor} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="antarcticBaseline" name={tr('Antarctique (1981–2010)', 'Antarctic (1981–2010)')} fill={antarcticBaselineColor} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="antarcticRecent" name={tr('Antarctique (2011–2025)', 'Antarctic (2011–2025)')} fill={antarcticColor} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           ) : (
@@ -420,7 +488,7 @@ export const SeaIcePage: React.FC = () => {
                     fontSize: '12px',
                   }}
                   formatter={(val: any, name?: any) => [
-                    val != null ? `${val} M km²` : 'Indisponible',
+                    val != null ? `${val} M km²` : tr('Indisponible', 'Unavailable'),
                     String(name ?? ''),
                   ]}
                 />
@@ -438,7 +506,7 @@ export const SeaIcePage: React.FC = () => {
                       stroke={arcticColor}
                       strokeDasharray="4 4"
                       label={{
-                        value: `Moy. Arctique 81–10 (${referenceBaselines.arctic} M km²)`,
+                        value: `${tr('Moy. Arctique 81–10', 'Arctic 81–10 Mean')} (${referenceBaselines.arctic} M km²)`,
                         fill: arcticColor,
                         fontSize: 10,
                         position: 'insideTopLeft',
@@ -447,7 +515,7 @@ export const SeaIcePage: React.FC = () => {
                     <Line
                       type="monotone"
                       dataKey="arctic"
-                      name="Arctique (Septembre)"
+                      name={tr('Arctique (Septembre)', 'Arctic (September)')}
                       stroke={arcticColor}
                       strokeWidth={2.2}
                       dot={false}
@@ -464,7 +532,7 @@ export const SeaIcePage: React.FC = () => {
                       stroke={antarcticColor}
                       strokeDasharray="4 4"
                       label={{
-                        value: `Moy. Antarctique 81–10 (${referenceBaselines.antarctic} M km²)`,
+                        value: `${tr('Moy. Antarctique 81–10', 'Antarctic 81–10 Mean')} (${referenceBaselines.antarctic} M km²)`,
                         fill: antarcticColor,
                         fontSize: 10,
                         position: 'insideBottomLeft',
@@ -473,7 +541,7 @@ export const SeaIcePage: React.FC = () => {
                     <Line
                       type="monotone"
                       dataKey="antarctic"
-                      name="Antarctique (Février)"
+                      name={tr('Antarctique (Février)', 'Antarctic (February)')}
                       stroke={antarcticColor}
                       strokeWidth={2.2}
                       dot={false}
@@ -490,17 +558,39 @@ export const SeaIcePage: React.FC = () => {
 
       <ContextualBanner
         screenId="seaice"
-        title="Cryosphère polaire & rétroaction d’albédo"
-        summary="Suivi par satellite micro-ondes de l'étendue des glaces de mer polaires (Arctique en septembre et Antarctique en février) depuis 1979."
+        title={tr(
+          'Cryosphère polaire & rétroaction d’albédo',
+          'Polar Cryosphere & Ice–Albedo Feedback'
+        )}
+        howItWorks={tr(
+          'Basculez entre Arctique, Antarctique, Deux pôles ou Cycle saisonnier ci-dessus, puis ouvrez le simulateur glace-albédo pour calculer l’énergie absorbée par la fonte.',
+          'Switch between Arctic, Antarctic, Both poles, or Seasonal cycle above, then open the ice–albedo simulator to compute absorbed energy from ice loss.'
+        )}
+        summary={tr(
+          "Suivi par satellite micro-ondes de l'étendue des glaces de mer polaires (Arctique en septembre et Antarctique en février) depuis 1979.",
+          'Satellite passive microwave tracking of polar sea ice extent (Arctic September and Antarctic February) since 1979.'
+        )}
         sourceOrg="National Snow and Ice Data Center (NSIDC Sea Ice Index v3) & NASA GSFC"
-        methodologyNote="Radiomètres micro-ondes passifs (SMMR, SSM/I, SSMIS) détectant la surface océanique couverte à au moins 15 % de glace."
-        keyTakeaway="La fonte estivale arctique remplace une surface très réfléchissante (α ≈ 0,70) par un océan sombre absorbant (α ≈ 0,06), amplifiant le réchauffement polaire."
+        methodologyNote={tr(
+          'Radiomètres micro-ondes passifs (SMMR, SSM/I, SSMIS) détectant la surface océanique couverte à au moins 15 % de glace.',
+          'Passive microwave radiometers (SMMR, SSM/I, SSMIS) detecting ocean surface with at least 15% ice concentration.'
+        )}
+        keyTakeaway={tr(
+          'La fonte estivale arctique remplace une surface très réfléchissante (α ≈ 0,70) par un océan sombre absorbant (α ≈ 0,06), amplifiant le réchauffement polaire.',
+          'Arctic summer melt replaces a highly reflective ice surface (α ≈ 0.70) with dark absorbing open ocean (α ≈ 0.06), amplifying polar warming.'
+        )}
         defaultOpen={false}
       />
 
       <CollapsiblePanel
-        title="Simulateur physique — Rétroaction glace-albédo"
-        subtitle="Calculer la puissance thermique injectée et le forçage radiatif équivalent"
+        title={tr(
+          'Simulateur physique — Rétroaction glace-albédo',
+          'Physical Simulator — Ice–Albedo Feedback'
+        )}
+        subtitle={tr(
+          'Calculer la puissance thermique injectée et le forçage radiatif équivalent',
+          'Compute injected thermal power and equivalent global radiative forcing'
+        )}
         icon={<Zap className="w-4 h-4" />}
         defaultOpen={false}
       >
@@ -508,8 +598,20 @@ export const SeaIcePage: React.FC = () => {
           <div className="bg-[#F7F8F5] dark:bg-[#171E1B] border border-[#E7EBE6] dark:border-[#28322D] rounded-xl p-4 space-y-4">
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="text-[#526059] dark:text-[#B8C4BD]">
-                  Surface de banquise perdue par rapport à 1979
+                <span className="text-[#526059] dark:text-[#B8C4BD] inline-flex items-center gap-1.5">
+                  <span>
+                    {tr(
+                      'Surface de banquise perdue par rapport à 1979',
+                      'Sea ice area lost relative to 1979'
+                    )}
+                  </span>
+                  <HelpTooltip
+                    title={tr('Simulateur glace–albédo', 'Ice–albedo simulator')}
+                    content={tr(
+                      'Faites glisser ce curseur pour simuler une perte d’étendue estivale et observer immédiatement le supplément de chaleur absorbé par l’océan sombre.',
+                      'Drag this slider to simulate summer extent loss and observe the additional solar heat absorbed by dark open ocean water.'
+                    )}
+                  />
                 </span>
                 <strong className="font-mono text-sm text-[#3C748C] dark:text-[#90C7DE] tabular-nums">
                   {albedoAreaLoss.toFixed(1)} M km²
@@ -530,7 +632,7 @@ export const SeaIcePage: React.FC = () => {
               <div className="flex items-center justify-between text-xs">
                 <span className="inline-flex items-center gap-1.5 text-[#526059] dark:text-[#B8C4BD] font-medium">
                   <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-                  Paramètres physiques radiatifs
+                  {tr('Paramètres physiques radiatifs', 'Physical radiative parameters')}
                 </span>
                 <button
                   type="button"
@@ -542,14 +644,16 @@ export const SeaIcePage: React.FC = () => {
                   className="inline-flex items-center gap-1 text-xs text-[#365C4A] dark:text-[#8CAE96] hover:underline cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                  Réinitialiser
+                  {tr('Réinitialiser', 'Reset')}
                 </button>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono tabular-nums">
                 <div className="bg-[#FFFFFF] dark:bg-[#1D2522] p-3 rounded-xl border border-[#E7EBE6] dark:border-[#2B3530]">
                   <div className="flex justify-between mb-1.5">
-                    <span className="font-sans text-[#78847D] dark:text-[#98A59E]">Flux solaire estival</span>
+                    <span className="font-sans text-[#78847D] dark:text-[#98A59E]">
+                      {tr('Flux solaire estival', 'Summer solar flux')}
+                    </span>
                     <strong>{avgSolarFlux} W/m²</strong>
                   </div>
                   <input
@@ -564,7 +668,9 @@ export const SeaIcePage: React.FC = () => {
                 </div>
                 <div className="bg-[#FFFFFF] dark:bg-[#1D2522] p-3 rounded-xl border border-[#E7EBE6] dark:border-[#2B3530]">
                   <div className="flex justify-between mb-1.5">
-                    <span className="font-sans text-[#78847D] dark:text-[#98A59E]">Albédo glace</span>
+                    <span className="font-sans text-[#78847D] dark:text-[#98A59E]">
+                      {tr('Albédo glace', 'Ice albedo')}
+                    </span>
                     <strong>{(iceAlbedo * 100).toFixed(0)} %</strong>
                   </div>
                   <input
@@ -579,7 +685,9 @@ export const SeaIcePage: React.FC = () => {
                 </div>
                 <div className="bg-[#FFFFFF] dark:bg-[#1D2522] p-3 rounded-xl border border-[#E7EBE6] dark:border-[#2B3530]">
                   <div className="flex justify-between mb-1.5">
-                    <span className="font-sans text-[#78847D] dark:text-[#98A59E]">Albédo océan libre</span>
+                    <span className="font-sans text-[#78847D] dark:text-[#98A59E]">
+                      {tr('Albédo océan libre', 'Open ocean albedo')}
+                    </span>
                     <strong>{(waterAlbedo * 100).toFixed(0)} %</strong>
                   </div>
                   <input
@@ -598,59 +706,77 @@ export const SeaIcePage: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <MetricCard
-              label="Surplus absorbé au m²"
+              label={tr('Surplus absorbé au m²', 'Extra absorbed flux / m²')}
               accent="ochre"
               value={`+${albedoCalculations.surplusFluxPerM2}`}
               unit="W/m²"
               sublabel={`Δα = ${albedoCalculations.deltaAbsorptionCoeff}`}
             />
             <MetricCard
-              label="Puissance injectée"
+              label={tr('Puissance injectée', 'Injected thermal power')}
               accent="glacier"
               value={`+${albedoCalculations.extraPowerTerawatts}`}
               unit="TW"
-              sublabel={`Sur ${albedoAreaLoss.toFixed(1)} M km² libérés`}
+              sublabel={tr(
+                `Sur ${albedoAreaLoss.toFixed(1)} M km² libérés`,
+                `Across ${albedoAreaLoss.toFixed(1)} M km² ice-free`
+              )}
             />
             <MetricCard
-              label="Forçage planétaire équivalent"
+              label={tr('Forçage planétaire équivalent', 'Equivalent global forcing')}
               accent="terracotta"
               value={`+${albedoCalculations.globalRadiativeForcing}`}
               unit="W/m²"
-              sublabel="Rapporté à 5,1×10¹⁴ m²"
+              sublabel={tr('Rapporté à 5,1×10¹⁴ m²', 'Normalized over 5.1×10¹⁴ m²')}
             />
           </div>
         </div>
       </CollapsiblePanel>
 
       <CollapsiblePanel
-        title="Méthodologie NSIDC, calcul OLS et asymétrie polaire"
-        subtitle="Convention des 15 %, référence 1981–2010 et géométrie des deux pôles"
+        title={tr(
+          'Méthodologie NSIDC, calcul OLS et asymétrie polaire',
+          'NSIDC Methodology, OLS Trend & Polar Asymmetry'
+        )}
+        subtitle={tr(
+          'Convention des 15 %, référence 1981–2010 et géométrie des deux pôles',
+          '15% concentration threshold, 1981–2010 baseline, and polar geography'
+        )}
         icon={<Info className="w-4 h-4" />}
         defaultOpen={false}
       >
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 text-xs text-[#526059] dark:text-[#B8C4BD] leading-relaxed">
           <div className="space-y-1">
             <strong className="text-[#26352F] dark:text-[#EDF1EE] block">
-              1. Tendances OLS normalisées
+              {tr('1. Tendances OLS normalisées', '1. Normalized OLS trends')}
             </strong>
             <p>
-              Régression linéaire ordinaire sur les observations ({arcticTrend ? `${arcticTrend.startYear}–${arcticTrend.endYear}` : '1979–présent'}). Le taux décennal est exprimé par rapport à la moyenne 1981–2010 ({referenceBaselines.arctic} M km²).
+              {tr(
+                `Régression linéaire ordinaire sur les observations (${arcticTrend ? `${arcticTrend.startYear}–${arcticTrend.endYear}` : '1979–présent'}). Le taux décennal est exprimé par rapport à la moyenne 1981–2010 (${referenceBaselines.arctic} M km²).`,
+                `Ordinary least squares regression over observations (${arcticTrend ? `${arcticTrend.startYear}–${arcticTrend.endYear}` : '1979–present'}). The decadal rate is expressed relative to the 1981–2010 mean (${referenceBaselines.arctic} M km²).`
+              )}
             </p>
           </div>
           <div className="space-y-1">
             <strong className="text-[#26352F] dark:text-[#EDF1EE] block">
-              2. Radiométrie micro-ondes
+              {tr('2. Radiométrie micro-ondes', '2. Microwave radiometry')}
             </strong>
             <p>
-              L’étendue (Sea Ice Extent) somme les mailles océaniques ayant au moins 15 % de couverture de glace, mesurées à travers les nuages et durant la nuit polaire.
+              {tr(
+                'L’étendue (Sea Ice Extent) somme les mailles océaniques ayant au moins 15 % de couverture de glace, mesurées à travers les nuages et durant la nuit polaire.',
+                'Sea Ice Extent sums ocean grid cells with at least 15% ice coverage, measured continuously through cloud cover and polar darkness.'
+              )}
             </p>
           </div>
           <div className="space-y-1">
             <strong className="text-[#26352F] dark:text-[#EDF1EE] block">
-              3. Asymétrie géographique
+              {tr('3. Asymétrie géographique', '3. Geographic asymmetry')}
             </strong>
             <p>
-              L’Arctique est un océan fermé entouré de continents ; l’Antarctique est un continent ceinturé d’un océan ouvert soumis à des circulations atmosphériques et océaniques distinctes.
+              {tr(
+                'L’Arctique est un océan fermé entouré de continents ; l’Antarctique est un continent ceinturé d’un océan ouvert soumis à des circulations atmosphériques et océaniques distinctes.',
+                'The Arctic is a semi-enclosed ocean surrounded by continents; the Antarctic is an ice-covered continent encircled by an open ocean with distinct circulation patterns.'
+              )}
             </p>
           </div>
         </div>

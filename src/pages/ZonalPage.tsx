@@ -14,6 +14,7 @@ import { Download, ExternalLink, Flame } from 'lucide-react';
 import { QualityBadge } from '../components/common/QualityBadge';
 import { StatusBadge } from '../components/common/StatusBadge';
 import { ContextualBanner } from '../components/common/ContextualBanner';
+import { HelpTooltip } from '../components/common/HelpTooltip';
 import {
   PageHeader,
   MetricCard,
@@ -24,10 +25,12 @@ import { useDataset } from '../hooks/useDataset';
 import { ZONAL_ANNUAL_DATA } from '../data/baseline/zonal-era5-polar';
 import { exportToCsv, exportToJson } from '../utils/export';
 import { useTheme } from '../context/ThemeContext';
+import { useLanguage } from '../context/LanguageContext';
 import { getChartPalette, getDomainColor } from '../styles/themeTokens';
 
 export const ZonalPage: React.FC = () => {
   const { theme } = useTheme();
+  const { tr } = useLanguage();
   const palette = getChartPalette(theme);
   const arctic = useDataset('zonal-temp-arctic-era5');
 
@@ -68,37 +71,37 @@ export const ZonalPage: React.FC = () => {
   const bands = [
     {
       id: 'arctic',
-      label: 'Arctique (90°N–64°N)',
+      label: tr('Arctique (90°N–64°N)', 'Arctic (90°N–64°N)'),
       color: getDomainColor('temperature', theme),
       width: 2.6,
     },
     {
       id: 'northMid',
-      label: 'Tempéré Nord (64°N–24°N)',
+      label: tr('Tempéré Nord (64°N–24°N)', 'Northern mid-latitudes (64°N–24°N)'),
       color: getDomainColor('volcano', theme),
       width: 1.8,
     },
     {
       id: 'tropics',
-      label: 'Tropiques (24°N–24°S)',
+      label: tr('Tropiques (24°N–24°S)', 'Tropics (24°N–24°S)'),
       color: getDomainColor('biosphere', theme),
       width: 1.8,
     },
     {
       id: 'southMid',
-      label: 'Tempéré Sud (24°S–64°S)',
+      label: tr('Tempéré Sud (24°S–64°S)', 'Southern mid-latitudes (24°S–64°S)'),
       color: getDomainColor('ocean', theme),
       width: 1.8,
     },
     {
       id: 'antarctic',
-      label: 'Antarctique (64°S–90°S)',
+      label: tr('Antarctique (64°S–90°S)', 'Antarctic (64°S–90°S)'),
       color: getDomainColor('aerosols', theme),
       width: 1.8,
     },
     {
       id: 'global',
-      label: 'Moyenne mondiale',
+      label: tr('Moyenne mondiale', 'Global mean'),
       color: getDomainColor('solar', theme),
       width: 2.2,
       dashed: true,
@@ -108,11 +111,17 @@ export const ZonalPage: React.FC = () => {
   return (
     <div className="space-y-8">
       <PageHeader
-        category="Atmosphère & Surface"
-        title="Réanalyses ERA5 & Amplification polaire"
-        description="Décomposition des anomalies thermiques par bandes latitudinales pour observer l’asymétrie entre hautes latitudes et tropiques."
-        helpTitle="Amplification arctique"
-        helpContent="Les réanalyses Copernicus ERA5 et NASA GISS montrent que le bassin arctique se réchauffe 3 à 4 fois plus vite que la moyenne planétaire."
+        category={tr('Atmosphère & Surface', 'Atmosphere & Surface')}
+        title={tr('Réanalyses ERA5 & Amplification polaire', 'ERA5 Reanalysis & Polar Amplification')}
+        description={tr(
+          'Décomposition des anomalies thermiques par bandes latitudinales pour observer l’asymétrie entre hautes latitudes et tropiques.',
+          'Breakdown of temperature anomalies across latitudinal bands highlighting the asymmetry between high latitudes and the tropics.'
+        )}
+        helpTitle={tr('Amplification arctique', 'Arctic amplification')}
+        helpContent={tr(
+          'Les réanalyses Copernicus ERA5 et NASA GISS montrent que le bassin arctique se réchauffe 3 à 4 fois plus vite que la moyenne planétaire.',
+          'Copernicus ERA5 and NASA GISS reanalyses show that the Arctic basin is warming 3 to 4 times faster than the global average.'
+        )}
         actions={
           <>
             <StatusBadge
@@ -145,47 +154,63 @@ export const ZonalPage: React.FC = () => {
 
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <MetricCard
-          label="Arctique (90°N–64°N)"
+          label={tr('Arctique (90°N–64°N)', 'Arctic (90°N–64°N)')}
           accent="terracotta"
           value={`+${latestRecord.arctic.toFixed(2)}`}
           unit="°C"
           referenceDate={String(latestRecord.year)}
-          sublabel="Réf. 1951–1980"
-          helpTitle="Bande Arctique"
-          helpContent="Comprend le bassin océanique arctique, le Groenland et le nord de la Sibérie et du Canada."
+          sublabel={tr('Réf. 1951–1980', 'Base 1951–1980')}
+          helpTitle={tr('Bande Arctique', 'Arctic band')}
+          helpContent={tr(
+            'Comprend le bassin océanique arctique, le Groenland et le nord de la Sibérie et du Canada.',
+            'Includes the Arctic ocean basin, Greenland, and northern Siberia and Canada.'
+          )}
         />
         <MetricCard
-          label="Moyenne mondiale"
+          label={tr('Moyenne mondiale', 'Global mean')}
           accent="ochre"
           value={`+${latestRecord.global.toFixed(2)}`}
           unit="°C"
           referenceDate={String(latestRecord.year)}
-          sublabel="Pondération cos(latitude)"
+          sublabel={tr('Pondération cos(latitude)', 'cos(latitude) weighted')}
         />
         <MetricCard
-          label="Amplification arctique"
+          label={tr('Amplification arctique', 'Arctic amplification')}
           accent="ocean"
           value={`${latestRecord.amplificationFactor.toFixed(1)}×`}
-          unit="plus rapide"
-          sublabel="Ratio ΔT Arctique / ΔT Global"
+          unit={tr('plus rapide', 'faster')}
+          sublabel={tr('Ratio ΔT Arctique / ΔT Global', 'Arctic ΔT / Global ΔT ratio')}
         />
         <MetricCard
-          label="Ceinture tropicale (24°N–24°S)"
+          label={tr('Ceinture tropicale (24°N–24°S)', 'Tropical belt (24°N–24°S)')}
           accent="sage"
           value={`+${latestRecord.tropics.toFixed(2)}`}
           unit="°C"
           referenceDate={String(latestRecord.year)}
-          sublabel="Forte inertie thermique océanique"
+          sublabel={tr('Forte inertie thermique océanique', 'High oceanic thermal inertia')}
         />
       </section>
 
       <ChartCard
-        title="Anomalies de température par bande latitudinale (1950–2024)"
-        subtitle="Référence climatologique 1951–1980 (0,00 °C) · Copernicus ERA5 & NASA GISS"
+        title={tr(
+          'Anomalies de température par bande latitudinale (1950–2024)',
+          'Temperature anomalies by latitudinal band (1950–2024)'
+        )}
+        subtitle={tr(
+          'Référence climatologique 1951–1980 (0,00 °C) · Copernicus ERA5 & NASA GISS',
+          'Climatological baseline 1951–1980 (0.00 °C) · Copernicus ERA5 & NASA GISS'
+        )}
         controls={
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="text-[#78847D] dark:text-[#98A59E] font-medium mr-1">
-              Bandes affichées :
+            <span className="text-[#78847D] dark:text-[#98A59E] font-medium mr-1 inline-flex items-center gap-1.5">
+              <span>{tr('Bandes affichées :', 'Displayed bands:')}</span>
+              <HelpTooltip
+                title={tr('Bandes latitudinales', 'Latitudinal bands')}
+                content={tr(
+                  'Activez ou masquez chaque zone géographique (Arctique, Tropiques, Antarctique, Moyenne mondiale) pour comparer l’ampleur du réchauffement selon la latitude.',
+                  'Toggle individual geographic bands (Arctic, Tropics, Antarctic, Global mean) to compare warming rates across latitudes.'
+                )}
+              />
             </span>
             {bands.map((band) => {
               const active = selectedBands[band.id];
@@ -214,7 +239,12 @@ export const ZonalPage: React.FC = () => {
         footer={
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
             <span className="font-mono text-[11px] tabular-nums">
-              Dernière obs. : <strong className="text-[#26352F] dark:text-[#EDF1EE]">{latestRecord.year}</strong> · Grille 0,25° × 0,25° pondérée cos(latitude)
+              {tr('Dernière obs. :', 'Latest obs.:')}{' '}
+              <strong className="text-[#26352F] dark:text-[#EDF1EE]">{latestRecord.year}</strong> ·{' '}
+              {tr(
+                'Grille 0,25° × 0,25° pondérée cos(latitude)',
+                '0.25° × 0.25° grid weighted by cos(latitude)'
+              )}
             </span>
             <a
               href="https://cds.climate.copernicus.eu/cdsapp#!/dataset/reanalysis-era5-single-levels-monthly-means"
@@ -294,43 +324,74 @@ export const ZonalPage: React.FC = () => {
 
       <ContextualBanner
         screenId="zonal_era5"
-        title="Amplification polaire et distribution latitudinale"
-        summary="Les réanalyses ERA5 et les séries NASA GISS mettent en évidence une asymétrie thermique marquée entre l'Arctique et les tropiques."
+        title={tr(
+          'Amplification polaire et distribution latitudinale',
+          'Polar amplification & latitudinal distribution'
+        )}
+        howItWorks={tr(
+          'Cliquez sur les boutons de bandes latitudinales au-dessus du graphique pour isoler l’Arctique, les tropiques ou l’Antarctique, et exporter les données brutes en CSV ou JSON.',
+          'Click the latitudinal band buttons above the chart to isolate the Arctic, Tropics, or Antarctic, and export raw records as CSV or JSON.'
+        )}
+        summary={tr(
+          "Les réanalyses ERA5 et les séries NASA GISS mettent en évidence une asymétrie thermique marquée entre l'Arctique et les tropiques.",
+          'ERA5 reanalyses and NASA GISS records highlight a marked thermal asymmetry between the Arctic and the tropics.'
+        )}
         sourceOrg="Copernicus ECMWF (ERA5) & NASA GISS"
-        methodologyNote="Moyennes zonales pondérées par le cosinus de la latitude sur cinq bandes géographiques par rapport à la référence 1951–1980."
-        keyTakeaway="La fonte estivale de la banquise réduit l'albédo polaire et amplifie le réchauffement arctique de 3 à 4 fois par rapport à la moyenne globale."
+        methodologyNote={tr(
+          'Moyennes zonales pondérées par le cosinus de la latitude sur cinq bandes géographiques par rapport à la référence 1951–1980.',
+          'Cosine-latitude-weighted zonal means across five geographic bands relative to the 1951–1980 baseline.'
+        )}
+        keyTakeaway={tr(
+          "La fonte estivale de la banquise réduit l'albédo polaire et amplifie le réchauffement arctique de 3 à 4 fois par rapport à la moyenne globale.",
+          'Summer sea-ice loss reduces polar albedo and amplifies Arctic warming by 3 to 4 times compared to the global mean.'
+        )}
         defaultOpen={false}
       />
 
       <CollapsiblePanel
-        title="Les trois mécanismes physiques de l’amplification arctique"
-        subtitle="Rétroaction glace-albédo, gradient vertical (lapse-rate) et transport méridien"
+        title={tr(
+          'Les trois mécanismes physiques de l’amplification arctique',
+          'The three physical mechanisms of Arctic amplification'
+        )}
+        subtitle={tr(
+          'Rétroaction glace-albédo, gradient vertical (lapse-rate) et transport méridien',
+          'Ice–albedo feedback, lapse-rate feedback, and poleward heat transport'
+        )}
         icon={<Flame className="w-4 h-4" />}
         defaultOpen={false}
       >
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 text-xs text-[#526059] dark:text-[#B8C4BD] leading-relaxed">
           <div className="bg-[#F7F8F5] dark:bg-[#171E1B] border border-[#E7EBE6] dark:border-[#28322D] rounded-xl p-4 space-y-1.5">
             <div className="font-medium text-[#365C4A] dark:text-[#8CAE96]">
-              1. Rétroaction glace-albédo
+              {tr('1. Rétroaction glace-albédo', '1. Ice–albedo feedback')}
             </div>
             <p>
-              Le recul de la banquise d’été et du manteau neigeux remplace des surfaces très réflectives (α ≈ 0,70) par un océan ouvert sombre (α ≈ 0,06) qui stocke la chaleur solaire jusqu’à l’automne.
+              {tr(
+                'Le recul de la banquise d’été et du manteau neigeux remplace des surfaces très réflectives (α ≈ 0,70) par un océan ouvert sombre (α ≈ 0,06) qui stocke la chaleur solaire jusqu’à l’automne.',
+                'Retreat of summer sea ice and snow cover replaces highly reflective surfaces (α ≈ 0.70) with dark open ocean (α ≈ 0.06) that stores solar heat through autumn.'
+              )}
             </p>
           </div>
           <div className="bg-[#F7F8F5] dark:bg-[#171E1B] border border-[#E7EBE6] dark:border-[#28322D] rounded-xl p-4 space-y-1.5">
             <div className="font-medium text-[#8F6420] dark:text-[#DFB468]">
-              2. Gradient vertical (Lapse-Rate)
+              {tr('2. Gradient vertical (Lapse-Rate)', '2. Lapse-rate feedback')}
             </div>
             <p>
-              En Arctique, l’inversion thermique confine l’excédent de chaleur dans une fine couche limite inférieure à 1 km, contrairement aux tropiques où la convection le répartit sur toute la troposphère.
+              {tr(
+                'En Arctique, l’inversion thermique confine l’excédent de chaleur dans une fine couche limite inférieure à 1 km, contrairement aux tropiques où la convection le répartit sur toute la troposphère.',
+                'In the Arctic, thermal inversion traps excess heat within a shallow boundary layer below 1 km, unlike the tropics where convection mixes it through the whole troposphere.'
+              )}
             </p>
           </div>
           <div className="bg-[#F7F8F5] dark:bg-[#171E1B] border border-[#E7EBE6] dark:border-[#28322D] rounded-xl p-4 space-y-1.5">
             <div className="font-medium text-[#A65339] dark:text-[#DC896E]">
-              3. Transport méridien de chaleur
+              {tr('3. Transport méridien de chaleur', '3. Meridional heat transport')}
             </div>
             <p>
-              Une atmosphère plus chaude transporte davantage d’humidité (+7 % par °C selon Clausius-Clapeyron) des moyennes latitudes vers le bassin arctique via les rivières atmosphériques.
+              {tr(
+                'Une atmosphère plus chaude transporte davantage d’humidité (+7 % par °C selon Clausius-Clapeyron) des moyennes latitudes vers le bassin arctique via les rivières atmosphériques.',
+                'A warmer atmosphere carries more moisture (+7% per °C per Clausius–Clapeyron) from mid-latitudes into the Arctic basin via atmospheric rivers.'
+              )}
             </p>
           </div>
         </div>

@@ -1,18 +1,34 @@
 /**
  * ClimatOSCOPE — System Update & PWA Background Synchronization Service
- * Handles background version discovery, Service Worker lifecycle, and cache refreshes.
+ * Handles regular background version checks, automatic background installation,
+ * Service Worker lifecycle, and forced cache refreshes.
  */
 
-export const APP_RELEASE_DATE = '20 octobre 2026';
-export const APP_VERSION = 'v0.7.0';
-export const BUILD_COMMIT = 'cf-pages-20261020';
+export const APP_RELEASE_DATE = '2 décembre 2026';
+export const APP_RELEASE_DATE_EN = 'December 2, 2026';
+export const APP_VERSION = 'v0.8.0';
+export const BUILD_COMMIT = 'cf-pages-20261202';
 
 const STORAGE_KEY_LAST_CHECK = 'climatoscope_last_update_check';
+const STORAGE_KEY_LAST_AUTO_INSTALL = 'climatoscope_last_auto_install';
+const CHECK_INTERVAL_MS = 30 * 60 * 1000; // 30 minutes
+
+export type UpdateStatusCode =
+  | 'idle'
+  | 'checking'
+  | 'up_to_date'
+  | 'update_found'
+  | 'installed_background'
+  | 'forcing'
+  | 'offline';
 
 export interface UpdateStatus {
   isChecking: boolean;
   lastCheckDate: string | null;
+  lastAutoInstallDate: string | null;
+  autoUpdateEnabled: boolean;
   hasUpdate: boolean;
+  statusCode: UpdateStatusCode;
   message: string;
   releaseDate: string;
   version: string;
@@ -24,8 +40,10 @@ class UpdateService {
   private listeners: Set<UpdateListener> = new Set();
   private isChecking = false;
   private hasUpdate = false;
+  private statusCode: UpdateStatusCode = 'idle';
   private message = 'Votre application est à jour avec la dernière version officielle.';
-  private checkIntervalId: any = null;
+  private checkIntervalId: ReturnType<typeof setInterval> | null = null;
+  private swRegistration: ServiceWorkerRegistration | null = null;
 
   constructor() {
     this.initBackgroundWorker();
@@ -33,7 +51,11 @@ class UpdateService {
 
   private getLastCheckDate(): string | null {
     if (typeof window === 'undefined') return null;
-    return localStorage.getItem(STORAGE_KEY_LAST_CHECK);
+    try {
+      return localStorage.getItem(STORAGE_KEY_LAST_CHECK);
+    } catch {
+      return null;
+    }
   }
 
   private setLastCheckDate(isoString: string) {
@@ -45,11 +67,32 @@ class UpdateService {
     }
   }
 
+  private getLastAutoInstallDate(): string | null {
+    if (typeof window === 'undefined') return null;
+    try {
+      return localStorage.getItem(STORAGE_KEY_LAST_AUTO_INSTALL);
+    } catch {
+      return null;
+    }
+  }
+
+  private setLastAutoInstallDate(isoString: string) {
+    if (typeof window === 'undefined') return;
+    try {
+      localStorage.setItem(STORAGE_KEY_LAST_AUTO_INSTALL, isoString);
+    } catch {
+      // storage quota or incognito
+    }
+  }
+
   getStatus(): UpdateStatus {
     return {
       isChecking: this.isChecking,
       lastCheckDate: this.getLastCheckDate(),
+      lastAutoInstallDate: this.getLastAutoInstallDate(),
+      autoUpdateEnabled: true,
       hasUpdate: this.hasUpdate,
+      statusCode: this.statusCode,
       message: this.message,
       releaseDate: APP_RELEASE_DATE,
       version: APP_VERSION,
@@ -67,38 +110,100 @@ class UpdateService {
     this.listeners.forEach((listener) => listener(status));
   }
 
+  /**
+   * Attach a ServiceWorkerRegistration instance and listen for incoming workers
+   * so any downloaded update is installed automatically in the background.
+   */
+  attachRegistration(registration: ServiceWorkerRegistration | undefined) {
+    if (!registration) return;
+    this.swRegistration = registration;
+
+    if (registration.waiting) {
+      this.activateWaitingWorker(registration.waiting);
+    }
+
+    registration.addEventListener('updatefound', () => {
+      const installingWorker = registration.installing;
+      if (!installingWorker) return;
+
+      installingWorker.addEventListener('statechange', () => {
+        if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
+          this.activateWaitingWorker(installingWorker);
+        }
+      });
+    });
+  }
+
+  /**
+   * Called when vite-plugin-pwa triggers onNeedRefresh or a waiting worker is ready.
+   */
+  handleWorkerUpdated(triggerSkipWaiting?: (reloadPage?: boolean) => Promise<void>) {
+    if (triggerSkipWaiting) {
+      triggerSkipWaiting(false).catch(() => {
+        // fallback handled by controllerchange / waiting probe
+      });
+    }
+    const nowIso = new Date().toISOString();
+    this.setLastAutoInstallDate(nowIso);
+    this.hasUpdate = false;
+    this.statusCode = 'installed_background';
+    this.message = 'Nouvelle version installée automatiquement en arrière-plan.';
+    this.notify();
+  }
+
+  private activateWaitingWorker(worker: ServiceWorker) {
+    try {
+      worker.postMessage({ type: 'SKIP_WAITING' });
+      const nowIso = new Date().toISOString();
+      this.setLastAutoInstallDate(nowIso);
+      this.hasUpdate = false;
+      this.statusCode = 'installed_background';
+      this.message = 'Nouvelle version installée automatiquement en arrière-plan.';
+      this.notify();
+    } catch {
+      // ignore if worker is already transitioning
+    }
+  }
+
   private initBackgroundWorker() {
     if (typeof window === 'undefined') return;
 
-    // 1. Initial check after startup
+    // 1. Initial background verification shortly after startup
     setTimeout(() => {
       this.checkForUpdates(false);
-    }, 4000);
+    }, 3500);
 
     // 2. Periodic background verification every 30 minutes
     this.checkIntervalId = setInterval(() => {
       this.checkForUpdates(false);
-    }, 30 * 60 * 1000);
+    }, CHECK_INTERVAL_MS);
 
     // 3. Background check when window regains visibility
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         const last = this.getLastCheckDate();
-        if (!last || Date.now() - new Date(last).getTime() > 15 * 60 * 1000) {
+        if (!last || Date.now() - new Date(last).getTime() > 10 * 60 * 1000) {
           this.checkForUpdates(false);
         }
       }
     });
 
-    // 4. Background check when device reconnects
+    // 4. Background check when device comes back online
     window.addEventListener('online', () => {
       this.checkForUpdates(false);
     });
 
-    // 5. Listen to Service Worker state transitions
+    // 5. Listen to Service Worker controller changes (background activation completed)
     if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistration().then((reg) => {
+        if (reg) this.attachRegistration(reg);
+      });
+
       navigator.serviceWorker.addEventListener('controllerchange', () => {
-        // Automatically refreshed when controller changes
+        const nowIso = new Date().toISOString();
+        this.setLastAutoInstallDate(nowIso);
+        this.hasUpdate = false;
+        this.statusCode = 'installed_background';
         this.message = 'Nouvelle version activée automatiquement en arrière-plan.';
         this.notify();
       });
@@ -106,47 +211,97 @@ class UpdateService {
   }
 
   /**
-   * Check for updates both via Service Worker and network head probe
+   * Check for updates via both Service Worker registration and /version.json probe.
+   * Automatically installs any detected update in the background.
    */
   async checkForUpdates(isUserInitiated = true): Promise<boolean> {
     if (this.isChecking) return this.hasUpdate;
 
     this.isChecking = true;
+    this.statusCode = 'checking';
     this.message = 'Vérification de la disponibilité de nouvelles versions...';
     this.notify();
 
     let foundNewVersion = false;
+    let installedInBackground = false;
 
     try {
+      // A. Service Worker update probe & automatic background activation
       if ('serviceWorker' in navigator) {
-        const registration = await navigator.serviceWorker.getRegistration();
+        const registration = this.swRegistration || (await navigator.serviceWorker.getRegistration());
         if (registration) {
-          // Trigger SW network update probe
+          this.swRegistration = registration;
           await registration.update();
 
-          // Check if a new worker is installed and waiting
           if (registration.waiting) {
             foundNewVersion = true;
+            this.activateWaitingWorker(registration.waiting);
+            installedInBackground = true;
+          } else if (registration.installing) {
+            foundNewVersion = true;
+            const installing = registration.installing;
+            installing.addEventListener('statechange', () => {
+              if (installing.state === 'installed') {
+                this.activateWaitingWorker(installing);
+              }
+            });
+            installedInBackground = true;
           }
         }
       }
 
-      // Record successful verification timestamp
+      // B. Remote version manifest probe (works across Cloudflare Pages & standard tabs)
+      try {
+        const res = await fetch(`/version.json?t=${Date.now()}`, {
+          cache: 'no-store',
+          headers: { 'Cache-Control': 'no-cache' },
+        });
+        if (res.ok) {
+          const remote = (await res.json()) as {
+            version?: string;
+            buildId?: string;
+          };
+          const localCleanVersion = APP_VERSION.replace(/^v/, '');
+          if (
+            (remote.buildId && remote.buildId !== BUILD_COMMIT) ||
+            (remote.version && remote.version !== localCleanVersion)
+          ) {
+            foundNewVersion = true;
+            if ('caches' in window) {
+              const keys = await caches.keys();
+              await Promise.all(keys.map((k) => caches.delete(k)));
+            }
+            const nowIso = new Date().toISOString();
+            this.setLastAutoInstallDate(nowIso);
+            installedInBackground = true;
+          }
+        }
+      } catch {
+        // Silent fallback if offline or version.json unavailable
+      }
+
       const nowIso = new Date().toISOString();
       this.setLastCheckDate(nowIso);
 
-      if (foundNewVersion) {
+      if (installedInBackground) {
+        this.hasUpdate = false;
+        this.statusCode = 'installed_background';
+        this.message = 'Nouvelle version détectée et installée automatiquement en arrière-plan.';
+      } else if (foundNewVersion) {
         this.hasUpdate = true;
-        this.message = 'Une nouvelle version de ClimatOSCOPE est prête à être installée !';
+        this.statusCode = 'update_found';
+        this.message = 'Une nouvelle version de ClimatOSCOPE est prête à être installée.';
       } else {
         this.hasUpdate = false;
+        this.statusCode = 'up_to_date';
         this.message = isUserInitiated
-          ? 'Votre application est parfaitement à jour (dernières données scientifiques en cache).'
+          ? 'Votre application est parfaitement à jour.'
           : 'Application à jour.';
       }
     } catch (err) {
       console.warn('Vérification des mises à jour impossible (mode hors-ligne ou réseau restreint):', err);
-      this.message = 'Impossible de contacter le serveur distant. Vous utilisez la version locale en cache.';
+      this.statusCode = 'offline';
+      this.message = 'Impossible de contacter le serveur distant. Version locale en cache active.';
     } finally {
       this.isChecking = false;
       this.notify();
@@ -156,35 +311,37 @@ class UpdateService {
   }
 
   /**
-   * Force update: clears Service Worker caches and reloads application
+   * Force update: clears all Service Worker & runtime caches and immediately reloads
    */
   async forceUpdate(): Promise<void> {
     this.isChecking = true;
-    this.message = 'Actualisation forcée des caches et téléchargement de la dernière version...';
+    this.statusCode = 'forcing';
+    this.message = 'Purge des caches et téléchargement de la dernière version...';
     this.notify();
 
     try {
-      // 1. Tell waiting service worker to skip waiting
       if ('serviceWorker' in navigator) {
-        const reg = await navigator.serviceWorker.getRegistration();
-        if (reg?.waiting) {
-          reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+        const reg = this.swRegistration || (await navigator.serviceWorker.getRegistration());
+        if (reg) {
+          await reg.update().catch(() => {});
+          if (reg.waiting) {
+            reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+          }
         }
       }
 
-      // 2. Clear workbox / runtime cache
       if ('caches' in window) {
         const keys = await caches.keys();
         await Promise.all(keys.map((k) => caches.delete(k)));
       }
 
-      // 3. Update verification timestamp
-      this.setLastCheckDate(new Date().toISOString());
+      const nowIso = new Date().toISOString();
+      this.setLastCheckDate(nowIso);
+      this.setLastAutoInstallDate(nowIso);
 
-      // 4. Reload page cleanly bypassing browser cache
       setTimeout(() => {
         window.location.reload();
-      }, 500);
+      }, 450);
     } catch (err) {
       console.error('Erreur lors du forçage de mise à jour:', err);
       window.location.reload();
